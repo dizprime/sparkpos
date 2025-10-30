@@ -1,0 +1,1242 @@
+'use client'
+
+import { useState, useEffect } from 'react'
+import Navbar from '../../components/Navbar'
+import Sidebar from '../../components/Sidebar'
+import Link from 'next/link'
+
+export default function Account() {
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true)
+  const [activeTab, setActiveTab] = useState('profile')
+  const [showSagePopup, setShowSagePopup] = useState(false)
+  const [showEditProfilePopup, setShowEditProfilePopup] = useState(false)
+  const [showChangePasswordPopup, setShowChangePasswordPopup] = useState(false)
+  const [dontShowSagePopup, setDontShowSagePopup] = useState(() => {
+    // Initialize from localStorage
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('dontShowSagePopup') === 'true'
+    }
+    return false
+  })
+
+  useEffect(() => {
+    // On desktop, open sidebar by default
+    const handleResize = () => {
+      if (window.innerWidth >= 768) {
+        setIsSidebarOpen(true)
+      } else {
+        setIsSidebarOpen(false)
+      }
+    }
+
+    handleResize()
+    window.addEventListener('resize', handleResize)
+    return () => window.removeEventListener('resize', handleResize)
+  }, [])
+
+  // Show guided popup on page load (if not disabled)
+  useEffect(() => {
+    if (!dontShowSagePopup) {
+      // Small delay to ensure page is fully loaded
+      const timer = setTimeout(() => {
+        setShowSagePopup(true)
+      }, 1000)
+      return () => clearTimeout(timer)
+    }
+  }, [dontShowSagePopup])
+
+  const toggleSidebar = () => {
+    setIsSidebarOpen(!isSidebarOpen)
+  }
+
+  const handleClosePopup = () => {
+    setShowSagePopup(false)
+  }
+
+  const handleDontShowAgain = () => {
+    setDontShowSagePopup(true)
+    localStorage.setItem('dontShowSagePopup', 'true')
+    setShowSagePopup(false)
+  }
+
+  const handleEditProfileClick = () => {
+    setShowEditProfilePopup(true)
+  }
+
+  const handleCloseEditProfilePopup = () => {
+    setShowEditProfilePopup(false)
+  }
+
+  const handleChangePasswordClick = () => {
+    setShowChangePasswordPopup(true)
+  }
+
+  const handleCloseChangePasswordPopup = () => {
+    setShowChangePasswordPopup(false)
+  }
+
+  const tabs = [
+    { id: 'profile', label: 'Profile' },
+    { id: 'payments', label: 'Payments & Subscription' },
+    { id: 'contact', label: 'Contact Details' },
+    { id: 'billing', label: 'Billing Information' },
+  ]
+
+  return (
+    <div className="min-h-screen bg-gray-100 flex">
+      <Sidebar isOpen={isSidebarOpen} toggleSidebar={toggleSidebar} />
+      <div className="flex-1 flex flex-col min-h-screen">
+        <Navbar toggleSidebar={toggleSidebar} isSidebarOpen={isSidebarOpen} />
+        <main className={`flex-1 transition-all duration-300 overflow-y-auto ${isSidebarOpen ? 'md:ml-0' : 'md:ml-0'}`}>
+         <div className='h-[91vh] overflow-y-scroll p-6'>
+          {/* Page Header */}
+          <div className="flex justify-between items-center mb-6">
+            <h1 className="text-2xl font-medium text-gray-900">My Account</h1>
+            <div className="flex items-center space-x-2 text-sm text-gray-600">
+              <Link href="/" className="hover:text-emerald-600">Dashboard</Link>
+              <span>/</span>
+              <span className="text-gray-900 font-medium">Account</span>
+            </div>
+          </div>
+
+          {/* Tabs Navigation */}
+          <div className="flex justify-between items-center mb-8 bg-white rounded-lg border border-gray-200 p-4">
+            {/* Left Side Tabs */}
+            <div className="flex space-x-8">
+              {tabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`pb-2 px-1 border-b-2 font-medium text-sm transition-colors ${
+                    activeTab === tab.id
+                      ? 'border-emerald-500 text-emerald-600'
+                      : 'border-transparent text-gray-500 hover:text-gray-700'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Right Side Button */}
+            <div className="relative">
+              <button 
+                onClick={() => setActiveTab('connect-sage')}
+                className="px-6 py-2 bg-emerald-500 text-white rounded-md hover:bg-emerald-600 transition-colors text-sm font-medium"
+              >
+                Connect with Sage
+              </button>
+
+              {/* Sage Connection Popup */}
+              {showSagePopup && (
+                <div className="absolute top-full right-0 mt-2 w-96 bg-yellow-50 rounded-lg shadow-xl border border-yellow-500 z-50">
+                  <div className="p-4">
+                    <div className="flex items-center justify-between mb-3">
+                      <h3 className="text-lg font-semibold text-gray-900">Connect with Sage</h3>
+                      <button
+                        onClick={handleClosePopup}
+                        className="text-gray-400 hover:text-gray-600 transition-colors"
+                      >
+                        <i className="ri-close-line text-xl"></i>
+                      </button>
+                    </div>
+
+                    <div className="mb-4">
+                      <div className="flex items-start space-x-3 mb-3">
+                        <div className="shrink-0 w-8 h-8 bg-yellow-100 border border-yellow-600 rounded-full flex items-center justify-center">
+                          <i className="ri-lightbulb-line text-yellow-600"></i>
+                        </div>
+                        <div>
+                          <p className="text-gray-600 text-sm leading-relaxed">
+                            Click the &quot;Connect with Sage&quot; button above to connect Sage POS with resellers.accounting.sageone.co.za for enhanced accounting integration.
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
+                        <h5 className="font-medium text-yellow-800 mb-2 text-sm">What you can do:</h5>
+                        <ul className="text-xs text-yellow-700 space-y-1">
+                          <li>• Sync sales data with Sage One accounting</li>
+                          <li>• Automated invoice generation</li>
+                          <li>• Real-time financial reporting</li>
+                          <li>• Unified business management</li>
+                        </ul>
+                      </div>
+                    </div>
+
+                    <div className="flex justify-end space-x-2">
+                      <button
+                        onClick={handleDontShowAgain}
+                        className="px-3 py-1 text-xs text-gray-600 hover:text-gray-800 transition-colors"
+                      >
+                        Don&apos;t show again
+                      </button>
+                      <button
+                        onClick={handleClosePopup}
+                        className="px-3 py-1 bg-emerald-500 text-white text-xs rounded-md hover:bg-emerald-600 transition-colors"
+                      >
+                        Close
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Tab Content */}
+          <div className="">
+            {activeTab === 'profile' && (
+              <div>
+                {/* Enhanced Top Section */}
+                <div className="bg-white rounded-lg border border-gray-200 p-6 mb-8">
+                  <div className="flex justify-between items-center">
+                    <div>
+                      <h2 className="text-3xl font-bold text-gray-900 mb-2">My Profile</h2>
+                      <p className="text-gray-600 text-lg">Manage your account settings, security preferences, and personal information</p>
+                    </div>
+                    <button className="px-6 py-3 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors text-sm font-semibold shadow-md">
+                      <i className="ri-logout-box-line mr-2"></i>
+                      Logout
+                    </button>
+                  </div>
+                </div>
+
+                {/* Two Separate Cards Layout */}
+                <div className="grid grid-cols-1 lg:grid-cols-8 gap-8 mb-8">
+                  {/* Left Card - Profile Information */}
+                  <div className="bg-white col-span-5 rounded-lg border border-gray-200 shadow-sm">
+                    <div className="p-6 border-b border-gray-200">
+                      <div className="flex justify-between items-start">
+                        <div>
+                          <h3 className="text-xl font-semibold text-gray-900 mb-2">Profile Information</h3>
+                          <p className="text-gray-600 text-sm">Update your personal information and account details</p>
+                        </div>
+                        <button
+                          onClick={handleEditProfileClick}
+                          className="px-4 py-2 bg-emerald-500 text-white rounded-md hover:bg-emerald-600 transition-colors text-sm font-medium shadow-sm"
+                        >
+                          <i className="ri-edit-line mr-1"></i>
+                          Edit Profile
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="p-6">
+                      {/* Profile Avatar and Name */}
+                      <div className="flex items-center gap-6 mb-6">
+                        <div className="w-20 h-20 bg-emerald-500 rounded-full flex items-center justify-center text-white text-2xl font-bold shadow-lg">
+                          JD
+                        </div>
+                        <div>
+                          <h4 className="text-xl font-semibold text-gray-900">John Doe</h4>
+                          <p className="text-gray-600 text-lg">john.doe@example.com</p>
+                        </div>
+                      </div>
+
+                      {/* Profile Fields */}
+                      <div className="grid grid-cols-1 gap-4">
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="bg-gray-50 rounded-lg p-4">
+                            <label className="block text-sm font-medium text-gray-700 mb-1">First Name</label>
+                            <p className="text-gray-900 font-medium">John</p>
+                          </div>
+                          <div className="bg-gray-50 rounded-lg p-4">
+                            <label className="block text-sm font-medium text-gray-700 mb-1">Last Name</label>
+                            <p className="text-gray-900 font-medium">Doe</p>
+                          </div>
+                        </div>
+                        <div className="bg-gray-50 rounded-lg p-4">
+                          <label className="block text-sm font-medium text-gray-700 mb-1">Email Address</label>
+                          <p className="text-gray-900 font-medium">john.doe@example.com</p>
+                        </div>
+                        <div className="bg-gray-50 rounded-lg p-4">
+                          <label className="block text-sm font-medium text-gray-700 mb-1">Phone Number</label>
+                          <p className="text-gray-900 font-medium">+1 (555) 123-4567</p>
+                        </div>
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="bg-gray-50 rounded-lg p-4">
+                            <label className="block text-sm font-medium text-gray-700 mb-1">Where Found Us</label>
+                            <p className="text-gray-900 font-medium">Google Search</p>
+                          </div>
+                          <div className="bg-gray-50 rounded-lg p-4">
+                            <label className="block text-sm font-medium text-gray-700 mb-1">Active Companies</label>
+                            <p className="text-gray-900 font-medium">3 Companies</p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Right Card - Account Status */}
+                  <div className="bg-white col-span-3 rounded-lg border border-gray-200 shadow-sm">
+                    <div className="p-6 border-b border-gray-200">
+                      <h3 className="text-xl font-semibold text-gray-900">Account Status</h3>
+                      <p className="text-gray-600 text-sm">Your account security and activity overview</p>
+                    </div>
+
+                    <div className="p-6 space-y-4">
+                      {/* Email Verification Alert */}
+                      <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                        <div className="flex items-start space-x-3">
+                          <div className="shrink-0 w-10 h-10 bg-yellow-100 rounded-full flex items-center justify-center">
+                            <i className="ri-alert-line text-yellow-600 text-lg"></i>
+                          </div>
+                          <div>
+                            <h4 className="font-semibold text-yellow-800 mb-1">Email Not Verified</h4>
+                            <p className="text-yellow-700 text-sm">Please verify your email address to secure your account.</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Member Since */}
+                      <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                        <div className="flex items-start space-x-3">
+                          <div className="shrink-0 w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
+                            <i className="ri-calendar-line text-blue-600 text-lg"></i>
+                          </div>
+                          <div>
+                            <h4 className="font-semibold text-blue-800 mb-1">Member Since</h4>
+                            <p className="text-blue-700 text-sm">January 2024</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Last Login */}
+                      <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+                        <div className="flex items-start space-x-3">
+                          <div className="shrink-0 w-10 h-10 bg-green-100 rounded-full flex items-center justify-center">
+                            <i className="ri-time-line text-green-600 text-lg"></i>
+                          </div>
+                          <div>
+                            <h4 className="font-semibold text-green-800 mb-1">Last Login</h4>
+                            <p className="text-green-700 text-sm">2 hours ago</p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Separate Security & Privacy Card */}
+                <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
+                  <div className="p-6 border-b border-gray-200">
+                    <h3 className="text-xl font-semibold text-gray-900">Security & Privacy</h3>
+                    <p className="text-gray-600 text-sm">Manage your account security settings</p>
+                  </div>
+
+                  <div className="p-6">
+                    <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-6">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-start space-x-4">
+                          <div className="shrink-0 w-12 h-12 bg-yellow-100 rounded-full flex items-center justify-center">
+                            <i className="ri-shield-line text-yellow-600 text-xl"></i>
+                          </div>
+                          <div>
+                            <h4 className="font-semibold text-yellow-800 mb-2">Password Security</h4>
+                            <p className="text-yellow-700 text-sm leading-relaxed">Your password was last updated 90 days ago. Consider updating it for better security.</p>
+                          </div>
+                        </div>
+                        <button 
+                          onClick={handleChangePasswordClick}
+                          className="px-4 py-2 bg-yellow-500 text-white rounded-lg hover:bg-yellow-600 transition-colors text-sm font-medium shadow-md flex items-center gap-2"
+                        >
+                          <i className="ri-lock-line"></i>
+                          Change Password
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'payments' && (
+              <div>
+                {/* Top Section */}
+                
+
+                {/* Two Separate Cards Layout */}
+                <div className="grid grid-cols-1 lg:grid-cols-7 gap-8 mb-8">
+                  {/* Left Card - Subscription Details */}
+                  <div className="bg-white col-span-4 rounded-lg border border-gray-200 shadow-sm">
+                    <div className="p-6 border-b border-gray-200">
+                      <h3 className="text-xl font-semibold text-gray-900">Subscription Details</h3>
+                      <p className="text-gray-600 text-sm">Your current subscription and package information</p>
+                    </div>
+
+                    <div className="p-6 space-y-6">
+                      {/* Highlighted Subscription */}
+                      <div className="bg-emerald-50 border-2 border-emerald-200 rounded-lg p-4">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center space-x-3">
+                            <div className="w-10 h-10 bg-emerald-500 rounded-full flex items-center justify-center">
+                              <i className="ri-vip-crown-line text-white"></i>
+                            </div>
+                            <div>
+                              <h4 className="font-semibold text-emerald-800">Professional Plan</h4>
+                              <p className="text-emerald-600 text-sm">Billed monthly</p>
+                              <p className="text-emerald-600 text-sm">Next billing: Nov 18, 2025</p>
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <div className="text-2xl font-bold text-emerald-600">ZAR 120</div>
+                            <div className="text-sm text-emerald-600">per month</div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Registration and Package Grid */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        {/* Registration Information */}
+                        <div className="space-y-3 bg-gray-50 border border-gray-100 rounded-lg p-4">
+                          <h5 className="font-semibold text-gray-900 border-b border-gray-200 pb-2">Registration Information</h5>
+                          <div className="space-y-2">
+                            <div className="flex justify-between">
+                              <span className="text-sm text-gray-600">Registered Name:</span>
+                              <span className="text-sm font-medium">Sage POS Pro</span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-sm text-gray-600">Registration Date:</span>
+                              <span className="text-sm font-medium">Jan 18, 2024</span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-sm text-gray-600">Expiry Date:</span>
+                              <span className="text-sm font-medium">Jan 18, 2026</span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-sm text-gray-600">Country:</span>
+                              <span className="text-sm font-medium">South Africa</span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-sm text-gray-600">Version:</span>
+                              <span className="text-sm font-medium">v2.1.4</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Current Package */}
+                        <div className="space-y-3 bg-gray-50 border border-gray-100 rounded-lg p-4">
+                          <h5 className="font-semibold text-gray-900 border-b border-gray-200 pb-2">Current Package</h5>
+                          <div className="space-y-2">
+                            <div className="flex justify-between">
+                              <span className="text-sm text-gray-600">Product Type:</span>
+                              <span className="text-sm font-medium">Professional</span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-sm text-gray-600">Payment Plan:</span>
+                              <span className="text-sm font-medium">Monthly</span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-sm text-gray-600">Company Licenses:</span>
+                              <span className="text-sm font-medium">5</span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-sm text-gray-600">User Licenses:</span>
+                              <span className="text-sm font-medium">25</span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Action Buttons */}
+                      <div className="flex flex-wrap gap-3 pt-4 border-t border-gray-200">
+                        <button className="px-4 py-2 bg-emerald-500 text-white rounded-lg hover:bg-emerald-600 transition-colors text-sm font-medium">
+                          <i className="ri-arrow-up-line mr-1"></i>
+                          Upgrade Plan
+                        </button>
+                        <button className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors text-sm font-medium">
+                          <i className="ri-exchange-line mr-1"></i>
+                          Change Plan
+                        </button>
+                        <button className="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors text-sm font-medium">
+                          <i className="ri-close-line mr-1"></i>
+                          Cancel Subscription
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Right Card - Payment Method */}
+                  <div className="bg-white col-span-3 rounded-lg border border-gray-200 shadow-sm">
+                    <div className="p-6 border-b border-gray-200">
+                      <h3 className="text-xl font-semibold text-gray-900">Payment Method</h3>
+                      <p className="text-gray-600 text-sm">Your current payment method and billing information</p>
+                    </div>
+
+                    <div className="p-6">
+                      <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 mb-6">
+                        <h4 className="font-semibold text-gray-800 mb-3">Subscribed</h4>
+                        <div className="space-y-2 text-sm">
+                          <div className="flex justify-between">
+                            <span className="text-gray-700">Recurring Payment Method:</span>
+                            <span className="font-medium text-gray-800">Paystack - Secure Payment</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-gray-700">Card Type:</span>
+                            <span className="font-medium text-gray-800">Visa</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-gray-700">Card / Account Number:</span>
+                            <span className="font-medium text-gray-800">**** **** **** 4242</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-gray-700">Bank:</span>
+                            <span className="font-medium text-gray-800">Standard Bank</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-gray-700">Currency:</span>
+                            <span className="font-medium text-gray-800">ZAR</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-gray-700">Last Paid At:</span>
+                            <span className="font-medium text-gray-800">Oct 18, 2025</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-gray-700">Last Payment Amount:</span>
+                            <span className="font-medium text-gray-800">ZAR 120</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Next Payment Due */}
+                      <div className="bg-yellow-50 border-2 border-yellow-300 rounded-lg p-4">
+                        <div className="text-center">
+                          <h5 className="font-semibold text-yellow-800 mb-2">Next Payment Due</h5>
+                          <p className="text-yellow-700 text-sm mb-2">by November 18, 2025</p>
+                          <p className="text-yellow-600 text-xs mb-3">(Amount may vary according to subscription changes)</p>
+                          <div className="text-3xl font-bold text-yellow-600">ZAR 120</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Payment History Table */}
+                <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
+                  <div className="p-6 border-b border-gray-200">
+                    <h3 className="text-xl font-semibold text-gray-900">Payment History</h3>
+                    <p className="text-gray-600 text-sm">View all your past payments and transactions</p>
+                  </div>
+
+                  <div className="p-6">
+                    <div className="overflow-x-auto">
+                      <table className="w-full">
+                        <thead>
+                          <tr className="border-b border-gray-200">
+                            <th className="text-left py-3 px-4 font-semibold text-gray-900">Date</th>
+                            <th className="text-left py-3 px-4 font-semibold text-gray-900">Description</th>
+                            <th className="text-left py-3 px-4 font-semibold text-gray-900">Amount</th>
+                            <th className="text-left py-3 px-4 font-semibold text-gray-900">Status</th>
+                            <th className="text-left py-3 px-4 font-semibold text-gray-900">Method</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr className="border-b border-gray-100 hover:bg-gray-50">
+                            <td className="py-3 px-4 text-sm text-gray-900">Oct 18, 2025</td>
+                            <td className="py-3 px-4 text-sm text-gray-900">Monthly Subscription - Professional Plan</td>
+                            <td className="py-3 px-4 text-sm font-medium text-gray-900">ZAR 120</td>
+                            <td className="py-3 px-4">
+                              <span className="px-2 py-1 bg-green-100 text-green-800 text-xs rounded-full">Completed</span>
+                            </td>
+                            <td className="py-3 px-4 text-sm text-gray-900">Visa ****4242</td>
+                          </tr>
+                          <tr className="border-b border-gray-100 hover:bg-gray-50">
+                            <td className="py-3 px-4 text-sm text-gray-900">Sep 18, 2025</td>
+                            <td className="py-3 px-4 text-sm text-gray-900">Monthly Subscription - Professional Plan</td>
+                            <td className="py-3 px-4 text-sm font-medium text-gray-900">ZAR 120</td>
+                            <td className="py-3 px-4">
+                              <span className="px-2 py-1 bg-green-100 text-green-800 text-xs rounded-full">Completed</span>
+                            </td>
+                            <td className="py-3 px-4 text-sm text-gray-900">Visa ****4242</td>
+                          </tr>
+                          <tr className="border-b border-gray-100 hover:bg-gray-50">
+                            <td className="py-3 px-4 text-sm text-gray-900">Aug 18, 2025</td>
+                            <td className="py-3 px-4 text-sm text-gray-900">Monthly Subscription - Professional Plan</td>
+                            <td className="py-3 px-4 text-sm font-medium text-gray-900">ZAR 120</td>
+                            <td className="py-3 px-4">
+                              <span className="px-2 py-1 bg-green-100 text-green-800 text-xs rounded-full">Completed</span>
+                            </td>
+                            <td className="py-3 px-4 text-sm text-gray-900">Visa ****4242</td>
+                          </tr>
+                          <tr className="border-b border-gray-100 hover:bg-gray-50">
+                            <td className="py-3 px-4 text-sm text-gray-900">Jul 18, 2025</td>
+                            <td className="py-3 px-4 text-sm text-gray-900">Monthly Subscription - Professional Plan</td>
+                            <td className="py-3 px-4 text-sm font-medium text-gray-900">ZAR 120</td>
+                            <td className="py-3 px-4">
+                              <span className="px-2 py-1 bg-green-100 text-green-800 text-xs rounded-full">Completed</span>
+                            </td>
+                            <td className="py-3 px-4 text-sm text-gray-900">Visa ****4242</td>
+                          </tr>
+                          <tr className="hover:bg-gray-50">
+                            <td className="py-3 px-4 text-sm text-gray-900">Jun 18, 2025</td>
+                            <td className="py-3 px-4 text-sm text-gray-900">Monthly Subscription - Professional Plan</td>
+                            <td className="py-3 px-4 text-sm font-medium text-gray-900">ZAR 120</td>
+                            <td className="py-3 px-4">
+                              <span className="px-2 py-1 bg-green-100 text-green-800 text-xs rounded-full">Completed</span>
+                            </td>
+                            <td className="py-3 px-4 text-sm text-gray-900">Visa ****4242</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'contact' && (
+              <div>
+                {/* Top Section */}
+            
+
+                {/* Two Separate Cards Layout */}
+                <div className="grid grid-cols-1 lg:grid-cols-7 gap-8">
+                  {/* Left Card - Contact Details Form */}
+                  <div className="bg-white col-span-4 rounded-lg border border-gray-200 shadow-sm">
+                    <div className="p-6 border-b border-gray-200">
+                      <h3 className="text-xl font-semibold text-gray-900">Contact Details</h3>
+                      <p className="text-gray-600 text-sm">Update your personal contact information</p>
+                    </div>
+
+                    <div className="p-6">
+                      <form className="space-y-6">
+                        <div className="grid grid-cols-1 gap-4">
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">First Name</label>
+                            <input
+                              type="text"
+                              defaultValue="John"
+                              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors"
+                              placeholder="Enter your first name"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">Last Name</label>
+                            <input
+                              type="text"
+                              defaultValue="Doe"
+                              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors"
+                              placeholder="Enter your last name"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">Email Address</label>
+                            <input
+                              type="email"
+                              defaultValue="john.doe@example.com"
+                              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors"
+                              placeholder="Enter your email address"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">Phone Number</label>
+                            <input
+                              type="tel"
+                              defaultValue="+1 (555) 123-4567"
+                              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors"
+                              placeholder="Enter your phone number"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">Telephone Number</label>
+                            <input
+                              type="tel"
+                              defaultValue="+27 21 123 4567"
+                              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors"
+                              placeholder="Enter your telephone number"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="pt-4 border-t border-gray-200">
+                          <button
+                            type="submit"
+                            className="w-full px-6 py-3 bg-emerald-500 text-white rounded-lg hover:bg-emerald-600 transition-colors text-sm font-semibold shadow-md"
+                          >
+                            <i className="ri-save-line mr-2"></i>
+                            Save Changes
+                          </button>
+                        </div>
+                      </form>
+                    </div>
+                  </div>
+
+                  {/* Right Card - Why We Need Contact Info */}
+                  <div className="bg-white col-span-3 rounded-lg border border-gray-200 shadow-sm">
+                    <div className="p-6 border-b border-gray-200">
+                      <h3 className="text-xl font-semibold text-gray-900">Why We Need Your Contact Information</h3>
+                      <p className="text-gray-600 text-sm">Understanding the importance of your contact details</p>
+                    </div>
+
+                    <div className="p-6 space-y-6">
+                      <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                        <div className="flex items-start space-x-3">
+                          <div className="shrink-0 w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
+                            <i className="ri-customer-service-line text-blue-600 text-lg"></i>
+                          </div>
+                          <div>
+                            <h4 className="font-semibold text-blue-800 mb-2">Customer Support</h4>
+                            <p className="text-blue-700 text-sm">Your contact information allows us to provide timely support and assistance when you need help with your Sage POS system.</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+                        <div className="flex items-start space-x-3">
+                          <div className="shrink-0 w-10 h-10 bg-green-100 rounded-full flex items-center justify-center">
+                            <i className="ri-notification-line text-green-600 text-lg"></i>
+                          </div>
+                          <div>
+                            <h4 className="font-semibold text-green-800 mb-2">Important Notifications</h4>
+                            <p className="text-green-700 text-sm">Stay informed about system updates, security alerts, and important announcements that affect your business operations.</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="bg-purple-50 border border-purple-200 rounded-lg p-4">
+                        <div className="flex items-start space-x-3">
+                          <div className="shrink-0 w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center">
+                            <i className="ri-file-list-line text-purple-600 text-lg"></i>
+                          </div>
+                          <div>
+                            <h4 className="font-semibold text-purple-800 mb-2">Account Verification</h4>
+                            <p className="text-purple-700 text-sm">Contact details are essential for account verification, password recovery, and ensuring the security of your account.</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="bg-orange-50 border border-orange-200 rounded-lg p-4">
+                        <div className="flex items-start space-x-3">
+                          <div className="shrink-0 w-10 h-10 bg-orange-100 rounded-full flex items-center justify-center">
+                            <i className="ri-building-line text-orange-600 text-lg"></i>
+                          </div>
+                          <div>
+                            <h4 className="font-semibold text-orange-800 mb-2">Business Communications</h4>
+                            <p className="text-orange-700 text-sm">Receive important business communications, invoices, receipts, and updates about your subscription and services.</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="bg-gray-50 border border-gray-200 rounded-lg p-4">
+                        <div className="text-center">
+                          <i className="ri-shield-check-line text-gray-600 text-2xl mb-2 block"></i>
+                          <h5 className="font-semibold text-gray-800 mb-1">Data Privacy</h5>
+                          <p className="text-gray-600 text-sm">Your contact information is securely stored and only used for legitimate business purposes. We never share your data with third parties.</p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'billing' && (
+              <div>
+                
+
+                {/* Two Separate Cards Layout */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                  {/* Left Card - Billing Information */}
+                  <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
+                    <div className="p-6 border-b border-gray-200">
+                      <h3 className="text-xl font-semibold text-gray-900">Billing Information</h3>
+                      <p className="text-gray-600 text-sm">Update your billing address and contact details</p>
+                    </div>
+
+                    <div className="p-6 space-y-8">
+                      {/* Billing Address Section */}
+                      <div>
+                        <h4 className="text-lg font-semibold text-gray-900 mb-4 flex items-center">
+                          <i className="ri-map-pin-line mr-2 text-emerald-600"></i>
+                          Billing Address
+                        </h4>
+                        <div className="space-y-4">
+                          <div className="grid grid-cols-2 gap-4">
+                            <div>
+                              <label className="block text-sm font-medium text-gray-700 mb-2">Street Address</label>
+                              <input
+                                type="text"
+                                defaultValue="123 Business Street"
+                                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors"
+                                placeholder="Enter street address"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-sm font-medium text-gray-700 mb-2">City</label>
+                              <input
+                                type="text"
+                                defaultValue="Cape Town"
+                                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors"
+                                placeholder="Enter city"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-4">
+                            <div>
+                              <label className="block text-sm font-medium text-gray-700 mb-2">State/Province</label>
+                              <input
+                                type="text"
+                                defaultValue="Western Cape"
+                                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors"
+                                placeholder="Enter state/province"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-sm font-medium text-gray-700 mb-2">Postal Code</label>
+                              <input
+                                type="text"
+                                defaultValue="8001"
+                                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors"
+                                placeholder="Enter postal code"
+                              />
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">Country</label>
+                            <select className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors">
+                              <option value="ZA">South Africa</option>
+                              <option value="US">United States</option>
+                              <option value="GB">United Kingdom</option>
+                              <option value="CA">Canada</option>
+                              <option value="AU">Australia</option>
+                            </select>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Billing Contact Details Section */}
+                      <div>
+                        <h4 className="text-lg font-semibold text-gray-900 mb-4 flex items-center">
+                          <i className="ri-phone-line mr-2 text-emerald-600"></i>
+                          Billing Contact Details
+                        </h4>
+                        <div className="space-y-4">
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">Contact Name</label>
+                            <input
+                              type="text"
+                              defaultValue="John Doe"
+                              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors"
+                              placeholder="Enter contact name"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">Contact Email</label>
+                            <input
+                              type="email"
+                              defaultValue="billing@example.com"
+                              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors"
+                              placeholder="Enter contact email"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">Contact Phone</label>
+                            <input
+                              type="tel"
+                              defaultValue="+27 21 123 4567"
+                              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors"
+                              placeholder="Enter contact phone"
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Save Button */}
+                      <div className="pt-4 border-t border-gray-200">
+                        <button
+                          type="submit"
+                          className="w-full px-6 py-3 bg-emerald-500 text-white rounded-lg hover:bg-emerald-600 transition-colors text-sm font-semibold shadow-md"
+                        >
+                          <i className="ri-save-line mr-2"></i>
+                          Save Billing Information
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Right Card - Important Guidelines */}
+                  <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
+                    <div className="p-6 border-b border-gray-200">
+                      <h3 className="text-xl font-semibold text-gray-900">Important Guidelines</h3>
+                      <p className="text-gray-600 text-sm">Essential information about billing</p>
+                    </div>
+
+                    <div className="p-6 space-y-6">
+                      <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                        <div className="flex items-start space-x-3">
+                          <div className="shrink-0 w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
+                            <i className="ri-information-line text-blue-600 text-lg"></i>
+                          </div>
+                          <div>
+                            <h4 className="font-semibold text-blue-800 mb-2">Accurate Information Required</h4>
+                            <p className="text-blue-700 text-sm">Please ensure all billing information is accurate and up-to-date. This information is used for invoicing and tax purposes.</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                        <div className="flex items-start space-x-3">
+                          <div className="shrink-0 w-10 h-10 bg-yellow-100 rounded-full flex items-center justify-center">
+                            <i className="ri-alert-line text-yellow-600 text-lg"></i>
+                          </div>
+                          <div>
+                            <h4 className="font-semibold text-yellow-800 mb-2">Tax Compliance</h4>
+                            <p className="text-yellow-700 text-sm">Your billing address determines applicable taxes. Changes to your billing country may affect your subscription pricing.</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+                        <div className="flex items-start space-x-3">
+                          <div className="shrink-0 w-10 h-10 bg-green-100 rounded-full flex items-center justify-center">
+                            <i className="ri-mail-send-line text-green-600 text-lg"></i>
+                          </div>
+                          <div>
+                            <h4 className="font-semibold text-green-800 mb-2">Invoice Delivery</h4>
+                            <p className="text-green-700 text-sm">Invoices and receipts will be sent to the billing contact email. Ensure this email address is accessible and monitored regularly.</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="bg-purple-50 border border-purple-200 rounded-lg p-4">
+                        <div className="flex items-start space-x-3">
+                          <div className="shrink-0 w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center">
+                            <i className="ri-time-line text-purple-600 text-lg"></i>
+                          </div>
+                          <div>
+                            <h4 className="font-semibold text-purple-800 mb-2">Update Timeline</h4>
+                            <p className="text-purple-700 text-sm">Billing information changes typically take effect on your next billing cycle. For immediate changes, contact our support team.</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+                        <div className="flex items-start space-x-3">
+                          <div className="shrink-0 w-10 h-10 bg-red-100 rounded-full flex items-center justify-center">
+                            <i className="ri-error-warning-line text-red-600 text-lg"></i>
+                          </div>
+                          <div>
+                            <h4 className="font-semibold text-red-800 mb-2">Important Notice</h4>
+                            <p className="text-red-700 text-sm">All billing information must be verified before processing payments. Incomplete or incorrect information may delay your service.</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="bg-gray-50 border border-gray-200 rounded-lg p-4">
+                        <div className="text-center">
+                          <i className="ri-customer-service-2-line text-gray-600 text-2xl mb-2 block"></i>
+                          <h5 className="font-semibold text-gray-800 mb-1">Need Help?</h5>
+                          <p className="text-gray-600 text-sm">Contact our billing support team if you have questions about your billing information or need assistance with updates.</p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'connect-sage' && (
+              <div>
+               
+
+                {/* Two Separate Cards Layout */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                  {/* Left Card - Sage Login Details */}
+                  <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
+                    <div className="p-6 border-b border-gray-200">
+                      <h3 className="text-xl font-semibold text-gray-900">Sage Login Details</h3>
+                      <p className="text-gray-600 text-sm">Enter your Sage One reseller account credentials</p>
+                    </div>
+
+                    <div className="p-6">
+                      <form className="space-y-6">
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-2">Sage Email</label>
+                          <input
+                            type="email"
+                            placeholder="Enter your Sage One email"
+                            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-2">Sage Password</label>
+                          <input
+                            type="password"
+                            placeholder="Enter your Sage One password"
+                            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors"
+                          />
+                        </div>
+
+                        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                          <div className="flex items-start space-x-3">
+                            <div className="shrink-0 w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
+                              <i className="ri-information-line text-blue-600"></i>
+                            </div>
+                            <div>
+                              <h4 className="font-medium text-blue-800 mb-1">Important Note</h4>
+                              <p className="text-blue-700 text-sm">Your Sage credentials are encrypted and securely stored. We only use them to sync data between your POS and accounting systems.</p>
+                            </div>
+                          </div>
+                        </div>
+
+                        <button
+                          type="submit"
+                          className="w-full px-6 py-3 bg-emerald-500 text-white rounded-lg hover:bg-emerald-600 transition-colors text-sm font-semibold shadow-md flex items-center justify-center"
+                        >
+                          <i className="ri-link-m mr-2"></i>
+                          Connect to Sage One
+                        </button>
+                      </form>
+                    </div>
+                  </div>
+
+                  {/* Right Card - Instructions */}
+                  <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
+                    <div className="p-6 border-b border-gray-200">
+                      <h3 className="text-xl font-semibold text-gray-900">How to Create Your Sage One Account</h3>
+                      <p className="text-gray-600 text-sm">Step-by-step guide to set up integration</p>
+                    </div>
+
+                    <div className="p-6 space-y-6">
+                      <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-4">
+                        <div className="flex items-start space-x-3">
+                          <div className="shrink-0 w-8 h-8 bg-emerald-100 rounded-full flex items-center justify-center">
+                            <span className="text-emerald-600 font-bold text-sm">1</span>
+                          </div>
+                          <div>
+                            <h4 className="font-semibold text-emerald-800 mb-1">Visit Sage One Resellers</h4>
+                            <p className="text-emerald-700 text-sm">Go to <strong>resellers.accounting.sageone.co.za</strong> to create your reseller account.</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                        <div className="flex items-start space-x-3">
+                          <div className="shrink-0 w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
+                            <span className="text-blue-600 font-bold text-sm">2</span>
+                          </div>
+                          <div>
+                            <h4 className="font-semibold text-blue-800 mb-1">Complete Registration</h4>
+                            <p className="text-blue-700 text-sm">Fill out the registration form with your business details and contact information.</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="bg-purple-50 border border-purple-200 rounded-lg p-4">
+                        <div className="flex items-start space-x-3">
+                          <div className="shrink-0 w-8 h-8 bg-purple-100 rounded-full flex items-center justify-center">
+                            <span className="text-purple-600 font-bold text-sm">3</span>
+                          </div>
+                          <div>
+                            <h4 className="font-semibold text-purple-800 mb-1">Verify Your Account</h4>
+                            <p className="text-purple-700 text-sm">Check your email and verify your account using the confirmation link sent by Sage.</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="bg-orange-50 border border-orange-200 rounded-lg p-4">
+                        <div className="flex items-start space-x-3">
+                          <div className="shrink-0 w-8 h-8 bg-orange-100 rounded-full flex items-center justify-center">
+                            <span className="text-orange-600 font-bold text-sm">4</span>
+                          </div>
+                          <div>
+                            <h4 className="font-semibold text-orange-800 mb-1">Set Up Your Company</h4>
+                            <p className="text-orange-700 text-sm">Create your company profile and configure your accounting settings in Sage One.</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+                        <div className="flex items-start space-x-3">
+                          <div className="shrink-0 w-8 h-8 bg-green-100 rounded-full flex items-center justify-center">
+                            <span className="text-green-600 font-bold text-sm">5</span>
+                          </div>
+                          <div>
+                            <h4 className="font-semibold text-green-800 mb-1">Connect to POS</h4>
+                            <p className="text-green-700 text-sm">Return here and enter your Sage One credentials to establish the connection with your POS system.</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                        <div className="text-center">
+                          <i className="ri-lightbulb-line text-yellow-600 text-2xl mb-2 block"></i>
+                          <h5 className="font-semibold text-yellow-800 mb-1">Integration Benefits</h5>
+                          <p className="text-yellow-700 text-sm">Once connected, your sales data will automatically sync with your accounting system, eliminating manual data entry and reducing errors.</p>
+                        </div>
+                      </div>
+
+                      <div className="bg-gray-50 border border-gray-200 rounded-lg p-4">
+                        <div className="text-center">
+                          <i className="ri-customer-service-2-line text-gray-600 text-2xl mb-2 block"></i>
+                          <h5 className="font-semibold text-gray-800 mb-1">Need Help?</h5>
+                          <p className="text-gray-600 text-sm">Contact our support team if you encounter any issues during the setup process.</p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+          </div>
+        </main>
+      </div>
+
+      {/* Edit Profile Popup */}
+      {showEditProfilePopup && (
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
+            <div className="p-6">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-semibold text-gray-900">Edit Profile</h3>
+                <button
+                  onClick={handleCloseEditProfilePopup}
+                  className="text-gray-400 hover:text-gray-600 transition-colors"
+                >
+                  <i className="ri-close-line text-xl"></i>
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">First Name</label>
+                  <input
+                    type="text"
+                    defaultValue="John"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Last Name</label>
+                  <input
+                    type="text"
+                    defaultValue="Doe"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Email Address</label>
+                  <input
+                    type="email"
+                    defaultValue="john.doe@example.com"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Phone Number</label>
+                  <input
+                    type="tel"
+                    defaultValue="+1 (555) 123-4567"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end space-x-3 mt-6">
+                <button
+                  onClick={handleCloseEditProfilePopup}
+                  className="px-4 py-2 text-sm text-gray-600 hover:text-gray-800 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleCloseEditProfilePopup}
+                  className="px-4 py-2 bg-emerald-500 text-white text-sm rounded-md hover:bg-emerald-600 transition-colors"
+                >
+                  Save Changes
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Change Password Popup */}
+      {showChangePasswordPopup && (
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
+            <div className="p-6">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-semibold text-gray-900">Change Password</h3>
+                <button
+                  onClick={handleCloseChangePasswordPopup}
+                  className="text-gray-400 hover:text-gray-600 transition-colors"
+                >
+                  <i className="ri-close-line text-xl"></i>
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Current Password</label>
+                  <input
+                    type="password"
+                    placeholder="Enter your current password"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-yellow-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">New Password</label>
+                  <input
+                    type="password"
+                    placeholder="Enter your new password"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-yellow-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Confirm New Password</label>
+                  <input
+                    type="password"
+                    placeholder="Confirm your new password"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-yellow-500"
+                  />
+                </div>
+              </div>
+
+              <div className="mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded-md">
+                <div className="flex items-start space-x-2">
+                  <i className="ri-information-line text-yellow-600 mt-0.5"></i>
+                  <div className="text-sm text-yellow-800">
+                    <p className="font-medium mb-1">Password Requirements:</p>
+                    <ul className="text-xs space-y-1">
+                      <li>• At least 8 characters long</li>
+                      <li>• Include uppercase and lowercase letters</li>
+                      <li>• Include at least one number</li>
+                      <li>• Include at least one special character</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex justify-end space-x-3 mt-6">
+                <button
+                  onClick={handleCloseChangePasswordPopup}
+                  className="px-4 py-2 text-sm text-gray-600 hover:text-gray-800 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleCloseChangePasswordPopup}
+                  className="px-4 py-2 bg-yellow-500 text-white text-sm rounded-md hover:bg-yellow-600 transition-colors"
+                >
+                  Update Password
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
