@@ -3,43 +3,109 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
+import { useRouter } from 'next/navigation'
+import toast from 'react-hot-toast'
 
 export default function Signup() {
+  const router = useRouter()
   const [formData, setFormData] = useState({
     firstName: '',
     lastName: '',
     email: '',
     mobileNumber: '',
+    telephoneNumber: '',
     country: '',
     password: '',
-    foundUs: ''
+    foundUs: '',
+    paymentPlan: 'free',
+    sageUsername: '',
+    sagePassword: ''
   })
+
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
 
   const handleInputChange = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }))
+    if (error) setError('') // Clear error when user starts typing
   }
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
-    // Handle signup logic here
-    console.log('Signup data:', formData)
-    alert('Account created successfully! Please check your email for verification.')
+    setLoading(true)
+    setError('')
+    setSuccess('')
+
+    try {
+      // Validate required fields
+      if (!formData.firstName || !formData.lastName || !formData.email || 
+          !formData.mobileNumber || !formData.password || !formData.country) {
+        setError('Please fill in all required fields')
+        setLoading(false)
+        return
+      }
+
+      // Validate password
+      if (!isPasswordValid()) {
+        setError('Please ensure your password meets all requirements')
+        setLoading(false)
+        return
+      }
+
+      // Map foundUs to whereYouFoundUs for API
+      const signupData = {
+        ...formData,
+        whereYouFoundUs: formData.foundUs || 'other'
+      }
+
+      const response = await fetch('/api/auth/signup', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(signupData),
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Something went wrong')
+      }
+
+      setSuccess('Account created successfully! Please check your email for verification code.')
+      toast.success('Account created successfully! Please check your email for verification.')
+      
+      // Redirect to email verification page after 2 seconds
+      setTimeout(() => {
+        router.push(`/verify-email?email=${encodeURIComponent(formData.email)}`)
+      }, 2000)
+
+    } catch (error) {
+      console.error('Signup error:', error)
+      setError(error.message || 'Failed to create account. Please try again.')
+      toast.error(error.message || 'Failed to create account. Please try again.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   const countries = [
     'United States', 'United Kingdom', 'Canada', 'Australia', 'Germany',
     'France', 'Italy', 'Spain', 'Netherlands', 'Switzerland', 'Japan',
-    'South Korea', 'Singapore', 'India', 'Brazil', 'Mexico', 'South Africa'
+    'South Korea', 'Singapore', 'India', 'Brazil', 'Mexico', 'South Africa',
+    'Pakistan', 'Bangladesh', 'Nigeria', 'Egypt', 'Turkey', 'Argentina'
   ]
 
   const foundUsOptions = [
-    'Search Engine (Google, Bing, etc.)',
-    'Social Media (Facebook, Twitter, LinkedIn)',
-    'Referral from a friend/colleague',
-    'Online advertisement',
-    'Trade show/Conference',
-    'Blog/Article',
-    'Other'
+    { value: 'google', label: 'Google Search' },
+    { value: 'facebook', label: 'Facebook' },
+    { value: 'twitter', label: 'Twitter' },
+    { value: 'linkedin', label: 'LinkedIn' },
+    { value: 'friend', label: 'Referral from a friend/colleague' },
+    { value: 'advertisement', label: 'Online advertisement' },
+    { value: 'other', label: 'Other' }
   ]
 
   const passwordRequirements = [
@@ -146,6 +212,23 @@ export default function Signup() {
               </div>
 
               <form onSubmit={handleSubmit} className="space-y-3">
+                
+                {/* Error Message */}
+                {error && (
+                  <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg flex items-center">
+                    <i className="ri-error-warning-line mr-2"></i>
+                    {error}
+                  </div>
+                )}
+
+                {/* Success Message */}
+                {success && (
+                  <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg flex items-center">
+                    <i className="ri-check-line mr-2"></i>
+                    {success}
+                  </div>
+                )}
+
                 {/* Name Fields */}
                 <div className="grid grid-cols-2 gap-2">
                   <div>
@@ -206,6 +289,20 @@ export default function Signup() {
                   />
                 </div>
 
+                {/* Telephone Number (Optional) */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Telephone Number
+                  </label>
+                  <input
+                    type="tel"
+                    value={formData.telephoneNumber}
+                    onChange={(e) => handleInputChange('telephoneNumber', e.target.value)}
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors"
+                    placeholder="Optional landline number"
+                  />
+                </div>
+
                 {/* Country */}
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -229,18 +326,27 @@ export default function Signup() {
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     Password *
                   </label>
-                  <input
-                    type="password"
-                    required
-                    value={formData.password}
-                    onChange={(e) => handleInputChange('password', e.target.value)}
-                    className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 transition-colors ${
-                      formData.password && !isPasswordValid()
-                        ? 'border-red-500 bg-red-50 focus:ring-red-500 focus:border-red-500'
-                        : 'border-gray-300 focus:ring-emerald-500 focus:border-transparent'
-                    }`}
-                    placeholder="Create a strong password"
-                  />
+                  <div className="relative">
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      required
+                      value={formData.password}
+                      onChange={(e) => handleInputChange('password', e.target.value)}
+                      className={`w-full px-4 py-3 pr-12 border rounded-lg focus:outline-none focus:ring-2 transition-colors ${
+                        formData.password && !isPasswordValid()
+                          ? 'border-red-500 bg-red-50 focus:ring-red-500 focus:border-red-500'
+                          : 'border-gray-300 focus:ring-emerald-500 focus:border-transparent'
+                      }`}
+                      placeholder="Create a strong password"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute inset-y-0 right-0 pr-4 flex items-center text-gray-400 hover:text-gray-600"
+                    >
+                      <i className={`ri-eye${showPassword ? '-off' : ''}-line`}></i>
+                    </button>
+                  </div>
                   <div className="mt-2 bg-white border border-gray-200 rounded-lg p-3">
                     <p className="font-medium text-xs text-gray-700 mb-2">Password must contain:</p>
                     <ul className="space-y-1">
@@ -260,16 +366,17 @@ export default function Signup() {
                 {/* Where You Found Us */}
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Where did you find us?
+                    Where did you find us? *
                   </label>
                   <select
+                    required
                     value={formData.foundUs}
                     onChange={(e) => handleInputChange('foundUs', e.target.value)}
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors"
                   >
                     <option value="">How did you hear about us?</option>
                     {foundUsOptions.map((option) => (
-                      <option key={option} value={option}>{option}</option>
+                      <option key={option.value} value={option.value}>{option.label}</option>
                     ))}
                   </select>
                 </div>
@@ -296,9 +403,17 @@ export default function Signup() {
                 {/* Submit Button */}
                 <button
                   type="submit"
-                  className="w-full bg-emerald-600 text-white py-3 px-6 rounded-lg font-semibold hover:bg-emerald-700 transition-colors shadow-md"
+                  disabled={loading || !isPasswordValid()}
+                  className="w-full bg-emerald-500 text-white py-3 px-4 rounded-lg hover:bg-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Create Account
+                  {loading ? (
+                    <span className="flex items-center justify-center">
+                      <i className="ri-loader-4-line animate-spin mr-2"></i>
+                      Creating Account...
+                    </span>
+                  ) : (
+                    'Create Account'
+                  )}
                 </button>
 
                 {/* Login Link */}

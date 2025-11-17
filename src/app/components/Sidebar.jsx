@@ -1,10 +1,11 @@
-import React from 'react'
+import React, { useState, useEffect } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
 function Sidebar({ isOpen, toggleSidebar }) {
   const pathname = usePathname()
+  const [userData, setUserData] = useState(null)
   const menuItems = [
     // Menu Section
     { icon: 'ri-dashboard-line', text: 'Dashboard', href: '/', section: 'menu' },
@@ -19,6 +20,37 @@ function Sidebar({ isOpen, toggleSidebar }) {
     { icon: 'ri-file-text-line', text: 'Quotes', href: '/pages/quotes', section: 'transactions' },
     { icon: 'ri-receipt-line', text: 'Tax Invoices', href: '/pages/tax-invoices', section: 'transactions' },
   ]
+
+  // Load user data from localStorage
+  useEffect(() => {
+    const loadUserData = () => {
+      try {
+        const userDataString = localStorage.getItem('user')
+        if (userDataString) {
+          const parsedUserData = JSON.parse(userDataString)
+          setUserData(parsedUserData)
+        }
+      } catch (error) {
+        console.error('Error loading user data from localStorage:', error)
+      }
+    }
+
+    loadUserData()
+  }, [])
+
+  // Generate initials from first and last name
+  const getInitials = (firstName, lastName) => {
+    const first = firstName?.[0] || ''
+    const last = lastName?.[0] || ''
+    return (first + last).toUpperCase() || 'U'
+  }
+
+  // Get full name
+  const getFullName = (firstName, lastName) => {
+    const first = firstName || ''
+    const last = lastName || ''
+    return (first + ' ' + last).trim() || 'User'
+  }
 
   return (
     <>
@@ -95,19 +127,22 @@ function Sidebar({ isOpen, toggleSidebar }) {
           <div className="absolute bottom-4 left-4 right-4">
             <div className={`flex items-center ${isOpen ? 'justify-between' : 'justify-center'} p-3 rounded-md hover:bg-emerald-500/20 hover:text-emerald-700 transition-all duration-200`}>
               <Link href="/pages/account" className={`flex items-center ${isOpen ? 'space-x-3' : 'space-x-0'} cursor-pointer`}>
-                <div className="w-8 h-8 bg-gray-300 rounded-full flex items-center justify-center">
-                  <i className="ri-user-line text-gray-600"></i>
+                <div className="w-8 h-8 bg-emerald-500 rounded-full flex items-center justify-center text-white text-sm font-bold shadow-lg">
+                  {getInitials(userData?.firstName, userData?.lastName)}
                 </div>
                 {isOpen && (
                   <div>
                     <p className="text-sm font-medium">My account</p>
-                    <p className="text-xs text-gray-500">John Doe</p>
+                    <p className="text-xs text-gray-500">{getFullName(userData?.firstName, userData?.lastName)}</p>
                   </div>
                 )}
               </Link>
               {isOpen && (
-                <button className="p-2 rounded-md hover:bg-emerald-500/40 transition-colors">
-                  <i className="ri-logout-box-line text-lg"></i>
+                <button
+                  className="p-2 rounded-md hover:bg-gray-200 transition-colors"
+                  title="Go to Account"
+                >
+                  <i className="ri-arrow-right-line text-lg text-gray-600"></i>
                 </button>
               )}
             </div>

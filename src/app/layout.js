@@ -1,5 +1,7 @@
 import { Outfit } from "next/font/google";
 import "./globals.css";
+import dbConnect from "../../lib/mongodb";
+import { Toaster } from "react-hot-toast";
 
 const outfit = Outfit({
   variable: "--font-outfit",
@@ -10,6 +12,9 @@ export const metadata = {
   title: "Sage POS",
   description: "The next generation POS system",
 };
+
+// Initialize database connection on app start
+dbConnect().catch(console.error);
 
 export default function RootLayout({ children }) {
   return (
@@ -24,6 +29,7 @@ export default function RootLayout({ children }) {
         className={`${outfit.variable} antialiased`}
       >
         {children}
+        <Toaster />
       </body>
     </html>
   );

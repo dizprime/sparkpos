@@ -4,11 +4,15 @@ import { useState, useEffect } from 'react'
 import Navbar from '../../components/Navbar'
 import Sidebar from '../../components/Sidebar'
 import Link from 'next/link'
+import axios from 'axios'
+import toast from 'react-hot-toast'
 
 export default function Customers() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true)
   const [currentPage, setCurrentPage] = useState(1)
   const [searchTerm, setSearchTerm] = useState('')
+  const [customers, setCustomers] = useState([])
+  const [loading, setLoading] = useState(true)
   const itemsPerPage = 10
 
   useEffect(() => {
@@ -48,21 +52,66 @@ export default function Customers() {
     return colors[hash % colors.length];
   }
 
-  // Sample customer data
-  const customers = [
-    { id: 'C001', name: 'ABC Corporation', category: 'Corporate', contactName: 'John Smith', mobile: '+1-555-0123', email: 'john@abc.com', balance: 2500.00, creditLimit: 5000.00, status: 'Active' },
-    { id: 'C002', name: 'XYZ Industries', category: 'Manufacturing', contactName: 'Sarah Johnson', mobile: '+1-555-0124', email: 'sarah@xyz.com', balance: 1800.50, creditLimit: 3000.00, status: 'Active' },
-    { id: 'C003', name: 'Tech Solutions Ltd', category: 'Technology', contactName: 'Mike Davis', mobile: '+1-555-0125', email: 'mike@techsol.com', balance: 0.00, creditLimit: 10000.00, status: 'Active' },
-    { id: 'C004', name: 'Global Traders', category: 'Trading', contactName: 'Emma Wilson', mobile: '+1-555-0126', email: 'emma@global.com', balance: 4500.75, creditLimit: 7500.00, status: 'Active' },
-    { id: 'C005', name: 'Retail Plus', category: 'Retail', contactName: 'David Brown', mobile: '+1-555-0127', email: 'david@retailplus.com', balance: 1200.25, creditLimit: 2500.00, status: 'Active' },
-    { id: 'C006', name: 'Service Pro', category: 'Services', contactName: 'Lisa Chen', mobile: '+1-555-0128', email: 'lisa@servicepro.com', balance: 3200.00, creditLimit: 4000.00, status: 'Inactive' },
-    { id: 'C007', name: 'Build Masters', category: 'Construction', contactName: 'Tom Anderson', mobile: '+1-555-0129', email: 'tom@buildmasters.com', balance: 6800.90, creditLimit: 8000.00, status: 'Active' },
-    { id: 'C008', name: 'Food Express', category: 'Food & Beverage', contactName: 'Maria Garcia', mobile: '+1-555-0130', email: 'maria@foodexpress.com', balance: 950.00, creditLimit: 2000.00, status: 'Active' },
-    { id: 'C009', name: 'Auto Parts Inc', category: 'Automotive', contactName: 'Robert Lee', mobile: '+1-555-0131', email: 'robert@autoparts.com', balance: 0.00, creditLimit: 6000.00, status: 'Active' },
-    { id: 'C010', name: 'Fashion Hub', category: 'Fashion', contactName: 'Anna Taylor', mobile: '+1-555-0132', email: 'anna@fashionhub.com', balance: 2100.75, creditLimit: 3500.00, status: 'Active' },
-    { id: 'C011', name: 'Health Care Plus', category: 'Healthcare', contactName: 'Dr. James Wilson', mobile: '+1-555-0133', email: 'james@healthcare.com', balance: 1500.00, creditLimit: 5000.00, status: 'Active' },
-    { id: 'C012', name: 'EduTech Solutions', category: 'Education', contactName: 'Prof. Susan Miller', mobile: '+1-555-0134', email: 'susan@edutech.com', balance: 800.50, creditLimit: 3000.00, status: 'Active' },
-  ]
+  // Fetch Sage customers on component mount
+  useEffect(() => {
+    const fetchCustomers = async () => {
+      setLoading(true)
+      try {
+        const token = localStorage.getItem('token')
+        if (!token) {
+          console.log('No auth token found')
+          toast.error('Please login to view customers')
+          return
+        }
+
+        const response = await axios.get('/api/sage/customers', {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        })
+
+        console.log('Customers data:', response.data)
+        
+        // Handle different response formats from Sage API
+        let customersData = []
+        if (response.data && Array.isArray(response.data)) {
+          customersData = response.data
+        } else if (response.data && response.data.Results && Array.isArray(response.data.Results)) {
+          customersData = response.data.Results
+        }
+
+        // Map Sage customer data to our format
+        const mappedCustomers = customersData.map((customer) => ({
+          id: customer.ID || customer.Id || '',
+          name: customer.Name || '',
+          category: customer.Category?.Description || 'General',
+          contactName: customer.ContactName || '',
+          mobile: customer.Mobile || customer.Telephone || '',
+          email: customer.Email || '',
+          balance: customer.Balance || 0.00,
+          creditLimit: customer.CreditLimit || 0.00,
+          status: customer.Active ? 'Active' : 'Inactive'
+        }))
+
+        setCustomers(mappedCustomers)
+      } catch (error) {
+        console.error('Error fetching customers:', error)
+        if (error.response?.status === 400) {
+          toast.error('Please configure your Sage credentials in account settings')
+        } else if (error.response?.status === 403) {
+          toast.error('Invalid Sage credentials. Please update in account settings')
+        } else {
+          toast.error('Failed to load customers')
+        }
+        // Set empty array on error
+        setCustomers([])
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchCustomers()
+  }, [])
 
   // Filter customers based on search term
   const filteredCustomers = customers.filter(customer =>
@@ -105,7 +154,9 @@ export default function Customers() {
           <div className="bg-white rounded-lg border border-gray-200 p-6">
             {/* Table Header */}
             <div className="flex justify-between items-center mb-6">
-              <h3 className="text-lg font-semibold text-gray-900">Customers</h3>
+              <h3 className="text-lg font-semibold text-gray-900">
+                Customers {loading ? '(Loading...)' : `(${filteredCustomers.length})`}
+              </h3>
               <div className="flex items-center gap-3">
                 {/* Search Bar */}
                 <div className="border border-gray-300 rounded-lg p-2 bg-white">
@@ -158,7 +209,29 @@ export default function Customers() {
                   </tr>
                 </thead>
                 <tbody>
-                  {currentCustomers.map((customer, index) => {
+                  {loading ? (
+                    <tr>
+                      <td colSpan="10" className="text-center py-8">
+                        <div className="flex flex-col items-center justify-center">
+                          <i className="ri-loader-4-line animate-spin text-4xl text-emerald-600 mb-2"></i>
+                          <p className="text-gray-600">Loading customers...</p>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : currentCustomers.length === 0 ? (
+                    <tr>
+                      <td colSpan="10" className="text-center py-8">
+                        <div className="flex flex-col items-center justify-center">
+                          <i className="ri-user-forbid-line text-4xl text-gray-400 mb-2"></i>
+                          <p className="text-gray-600">No customers found</p>
+                          {searchTerm && (
+                            <p className="text-sm text-gray-500 mt-1">Try adjusting your search</p>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ) : (
+                    currentCustomers.map((customer) => {
                     const avatarColors = getAvatarColors(customer.name);
                     return (
                     <tr key={customer.id} className="border-b border-gray-100 hover:bg-gray-50">
@@ -192,7 +265,7 @@ export default function Customers() {
                       </td>
                     </tr>
                     );
-                  })}
+                  }))}
                 </tbody>
               </table>
             </div>

@@ -3,23 +3,86 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
+import { useRouter } from 'next/navigation'
+import toast from 'react-hot-toast'
 
 export default function Login() {
+  const router = useRouter()
   const [formData, setFormData] = useState({
     email: '',
     password: '',
     rememberMe: false
   })
 
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+
   const handleInputChange = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }))
+    if (error) setError('')
   }
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
-    // Handle login logic here
-    console.log('Login data:', formData)
-    alert('Login successful! Welcome back to Sage POS.')
+    setLoading(true)
+    setError('')
+
+    try {
+      if (!formData.email || !formData.password) {
+        setError('Please fill in all fields')
+        setLoading(false)
+        return
+      }
+
+      const response = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          email: formData.email,
+          password: formData.password
+        }),
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Login failed')
+      }
+
+      // Store token and user data
+      localStorage.setItem('token', data.token)
+      localStorage.setItem('user', JSON.stringify(data.user))
+
+      toast.success('Login successful!')
+
+      // Check for redirect parameter
+      const urlParams = new URLSearchParams(window.location.search);
+      const redirectTo = urlParams.get('redirect') || '/';
+
+      // Redirect to the intended page or dashboard/POS
+      router.push(redirectTo)
+
+    } catch (error) {
+      console.error('Login error:', error)
+      if (error.message === 'Please verify your email before logging in') {
+        setError(
+          <span>
+            {error.message}{' '}
+            <Link href={`/verify-email?email=${encodeURIComponent(formData.email)}`} className="underline">
+              Verify now
+            </Link>
+          </span>
+        )
+      } else {
+        setError(error.message || 'Login failed. Please try again.')
+        toast.error(error.message || 'Login failed. Please try again.')
+      }
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -96,6 +159,15 @@ export default function Login() {
               </div>
 
               <form onSubmit={handleSubmit} className="space-y-6">
+                
+                {/* Error Message */}
+                {error && (
+                  <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg flex items-center">
+                    <i className="ri-error-warning-line mr-2"></i>
+                    <div>{error}</div>
+                  </div>
+                )}
+
                 {/* Email */}
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -116,14 +188,23 @@ export default function Login() {
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     Password *
                   </label>
-                  <input
-                    type="password"
-                    required
-                    value={formData.password}
-                    onChange={(e) => handleInputChange('password', e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors"
-                    placeholder="Enter your password"
-                  />
+                  <div className="relative">
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      required
+                      value={formData.password}
+                      onChange={(e) => handleInputChange('password', e.target.value)}
+                      className="w-full px-4 py-3 pr-12 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors"
+                      placeholder="Enter your password"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute inset-y-0 right-0 pr-4 flex items-center text-gray-400 hover:text-gray-600"
+                    >
+                      <i className={`ri-eye${showPassword ? '-off' : ''}-line`}></i>
+                    </button>
+                  </div>
                 </div>
 
                 {/* Remember Me and Forgot Password */}
@@ -151,9 +232,17 @@ export default function Login() {
                 {/* Submit Button */}
                 <button
                   type="submit"
-                  className="w-full bg-emerald-600 text-white py-3 px-6 rounded-lg font-semibold hover:bg-emerald-700 transition-colors shadow-md"
+                  disabled={loading}
+                  className="w-full bg-emerald-500 text-white py-3 px-4 rounded-lg hover:bg-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Sign In
+                  {loading ? (
+                    <span className="flex items-center justify-center">
+                      <i className="ri-loader-4-line animate-spin mr-2"></i>
+                      Signing In...
+                    </span>
+                  ) : (
+                    'Sign In'
+                  )}
                 </button>
 
                 {/* Social Login Options */}

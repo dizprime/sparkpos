@@ -4,13 +4,69 @@ import { useState, useEffect } from 'react'
 import Navbar from '../../components/Navbar'
 import Sidebar from '../../components/Sidebar'
 import Link from 'next/link'
+import axios from 'axios'
+import toast from 'react-hot-toast'
+import PageLoader from '../../components/PageLoader'
+import { useRouter } from 'next/navigation'
 
 export default function Account() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true)
   const [activeTab, setActiveTab] = useState('profile')
+  const router = useRouter()
   const [showSagePopup, setShowSagePopup] = useState(false)
   const [showEditProfilePopup, setShowEditProfilePopup] = useState(false)
   const [showChangePasswordPopup, setShowChangePasswordPopup] = useState(false)
+  const [editProfileData, setEditProfileData] = useState({
+    firstName: '',
+    lastName: '',
+    mobileNumber: '',
+    telephoneNumber: '',
+    country: ''
+  })
+  const [editProfileLoading, setEditProfileLoading] = useState(false)
+  const [editProfileError, setEditProfileError] = useState('')
+  const [userData, setUserData] = useState(null)
+  const [userDataLoading, setUserDataLoading] = useState(true)
+  const [changePasswordData, setChangePasswordData] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: ''
+  })
+  const [changePasswordLoading, setChangePasswordLoading] = useState(false)
+  const [changePasswordError, setChangePasswordError] = useState('')
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false)
+  const [showNewPassword, setShowNewPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
+  const [contactDetailsData, setContactDetailsData] = useState({
+    firstName: '',
+    lastName: '',
+    email: '',
+    mobileNumber: '',
+    telephoneNumber: ''
+  })
+  const [contactDetailsLoading, setContactDetailsLoading] = useState(false)
+  const [contactDetailsError, setContactDetailsError] = useState('')
+  const [billingInfoData, setBillingInfoData] = useState({
+    streetAddress: '',
+    city: '',
+    stateProvince: '',
+    postalCode: '',
+    country: '',
+    contactName: '',
+    contactEmail: '',
+    contactPhone: ''
+  })
+  const [billingInfoLoading, setBillingInfoLoading] = useState(false)
+  const [billingInfoError, setBillingInfoError] = useState('')
+  const [billingInfoLoaded, setBillingInfoLoaded] = useState(false)
+  const [sageLoginData, setSageLoginData] = useState({
+    sageUsername: '',
+    sagePassword: ''
+  })
+  const [sageLoginLoading, setSageLoginLoading] = useState(false)
+  const [sageLoginError, setSageLoginError] = useState('')
+  const [sageLoginLoaded, setSageLoginLoaded] = useState(false)
+  const [showSagePassword, setShowSagePassword] = useState(false)
   const [dontShowSagePopup, setDontShowSagePopup] = useState(() => {
     // Initialize from localStorage
     if (typeof window !== 'undefined') {
@@ -34,6 +90,47 @@ export default function Account() {
     return () => window.removeEventListener('resize', handleResize)
   }, [])
 
+  // Load user data from API
+  useEffect(() => {
+    const loadUserData = async () => {
+      setUserDataLoading(true)
+      try {
+        const token = localStorage.getItem('token')
+        if (!token) {
+          console.error('No auth token found')
+          setUserDataLoading(false)
+          return
+        }
+
+        const response = await axios.get('/api/user/profile', {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        })
+
+        if (response.data && response.data.user) {
+          setUserData(response.data.user)
+        }
+      } catch (error) {
+        console.error('Error loading user data:', error)
+        // Fallback to localStorage if API fails
+        try {
+          const userDataString = localStorage.getItem('user')
+          if (userDataString) {
+            const parsedUserData = JSON.parse(userDataString)
+            setUserData(parsedUserData)
+          }
+        } catch (fallbackError) {
+          console.error('Fallback error:', fallbackError)
+        }
+      } finally {
+        setUserDataLoading(false)
+      }
+    }
+
+    loadUserData()
+  }, [])
+
   // Show guided popup on page load (if not disabled)
   useEffect(() => {
     if (!dontShowSagePopup) {
@@ -44,6 +141,89 @@ export default function Account() {
       return () => clearTimeout(timer)
     }
   }, [dontShowSagePopup])
+
+  // Initialize contact details form when user data loads
+  useEffect(() => {
+    if (userData) {
+      setContactDetailsData({
+        firstName: userData.firstName || '',
+        lastName: userData.lastName || '',
+        email: userData.email || '',
+        mobileNumber: userData.mobileNumber || '',
+        telephoneNumber: userData.telephoneNumber || ''
+      })
+    }
+  }, [userData])
+
+  // Load billing information
+  useEffect(() => {
+    const loadBillingInfo = async () => {
+      if (!userData) return
+
+      try {
+        const token = localStorage.getItem('token')
+        if (!token) return
+
+        const response = await axios.get('/api/billing', {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        })
+
+        if (response.data && response.data.billingInfo) {
+          setBillingInfoData({
+            streetAddress: response.data.billingInfo.streetAddress || '',
+            city: response.data.billingInfo.city || '',
+            stateProvince: response.data.billingInfo.stateProvince || '',
+            postalCode: response.data.billingInfo.postalCode || '',
+            country: response.data.billingInfo.country || '',
+            contactName: response.data.billingInfo.contactName || '',
+            contactEmail: response.data.billingInfo.contactEmail || '',
+            contactPhone: response.data.billingInfo.contactPhone || ''
+          })
+        }
+      } catch (error) {
+        // Billing info not found is not an error, just leave form empty
+        console.log('No billing info found for user')
+      } finally {
+        setBillingInfoLoaded(true)
+      }
+    }
+
+    loadBillingInfo()
+  }, [userData])
+
+  // Load Sage login details
+  useEffect(() => {
+    const loadSageLogin = async () => {
+      if (!userData) return
+
+      try {
+        const token = localStorage.getItem('token')
+        if (!token) return
+
+        const response = await axios.get('/api/sage-login', {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        })
+
+        if (response.data) {
+          setSageLoginData({
+            sageUsername: response.data.sageUsername || '',
+            sagePassword: response.data.sagePassword || ''
+          })
+        }
+      } catch (error) {
+        // Sage login details not found is not an error, just leave form empty
+        console.log('No Sage login details found for user')
+      } finally {
+        setSageLoginLoaded(true)
+      }
+    }
+
+    loadSageLogin()
+  }, [userData])
 
   const toggleSidebar = () => {
     setIsSidebarOpen(!isSidebarOpen)
@@ -60,11 +240,67 @@ export default function Account() {
   }
 
   const handleEditProfileClick = () => {
+    if (userData) {
+      setEditProfileData({
+        firstName: userData.firstName || '',
+        lastName: userData.lastName || '',
+        mobileNumber: userData.mobileNumber || '',
+        telephoneNumber: userData.telephoneNumber || '',
+        country: userData.country || ''
+      })
+    }
+    setEditProfileError('')
     setShowEditProfilePopup(true)
   }
 
   const handleCloseEditProfilePopup = () => {
     setShowEditProfilePopup(false)
+    setEditProfileError('')
+  }
+
+  const handleEditProfileSubmit = async (e) => {
+    e.preventDefault()
+    setEditProfileLoading(true)
+    setEditProfileError('')
+
+    try {
+      const token = localStorage.getItem('token')
+      if (!token) {
+        setEditProfileError('Authentication token not found. Please log in again.')
+        return
+      }
+
+      const response = await axios.put('/api/user/profile', editProfileData, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      })
+
+      if (response.data && response.data.user) {
+        setUserData(response.data.user)
+        // Update localStorage with new user data
+        localStorage.setItem('user', JSON.stringify(response.data.user))
+        setShowEditProfilePopup(false)
+        toast.success('Profile updated successfully!')
+      }
+    } catch (error) {
+      console.error('Edit profile error:', error)
+      if (error.response && error.response.data && error.response.data.error) {
+        setEditProfileError(error.response.data.error)
+        toast.error(error.response.data.error)
+      } else {
+        setEditProfileError('Failed to update profile. Please try again.')
+        toast.error('Failed to update profile. Please try again.')
+      }
+    } finally {
+      setEditProfileLoading(false)
+    }
+  }
+
+  const handleEditProfileInputChange = (field, value) => {
+    setEditProfileData(prev => ({ ...prev, [field]: value }))
+    if (editProfileError) setEditProfileError('')
   }
 
   const handleChangePasswordClick = () => {
@@ -73,6 +309,238 @@ export default function Account() {
 
   const handleCloseChangePasswordPopup = () => {
     setShowChangePasswordPopup(false)
+    setChangePasswordError('')
+    setChangePasswordData({
+      currentPassword: '',
+      newPassword: '',
+      confirmPassword: ''
+    })
+  }
+
+  const handleChangePasswordInputChange = (field, value) => {
+    setChangePasswordData(prev => ({ ...prev, [field]: value }))
+    if (changePasswordError) setChangePasswordError('')
+  }
+
+  const validatePassword = (password) => {
+    const minLength = password.length >= 8
+    const hasUpperCase = /[A-Z]/.test(password)
+    const hasLowerCase = /[a-z]/.test(password)
+    const hasNumbers = /\d/.test(password)
+    const hasSpecialChar = /[!@#$%^&*(),.?":{}|<>]/.test(password)
+    
+    return minLength && hasUpperCase && hasLowerCase && hasNumbers && hasSpecialChar
+  }
+
+  const handleChangePasswordSubmit = async (e) => {
+    e.preventDefault()
+    setChangePasswordLoading(true)
+    setChangePasswordError('')
+
+    try {
+      // Validation
+      if (!changePasswordData.currentPassword || !changePasswordData.newPassword || !changePasswordData.confirmPassword) {
+        setChangePasswordError('Please fill in all fields')
+        setChangePasswordLoading(false)
+        return
+      }
+
+      if (changePasswordData.newPassword !== changePasswordData.confirmPassword) {
+        setChangePasswordError('New passwords do not match')
+        setChangePasswordLoading(false)
+        return
+      }
+
+      if (!validatePassword(changePasswordData.newPassword)) {
+        setChangePasswordError('Password does not meet requirements')
+        setChangePasswordLoading(false)
+        return
+      }
+
+      const token = localStorage.getItem('token')
+      if (!token) {
+        setChangePasswordError('Authentication token not found. Please log in again.')
+        setChangePasswordLoading(false)
+        return
+      }
+
+      const response = await axios.put('/api/auth/change-password', {
+        currentPassword: changePasswordData.currentPassword,
+        newPassword: changePasswordData.newPassword
+      }, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      })
+
+      if (response.data && response.data.message) {
+        toast.success('Password changed successfully!')
+        setShowChangePasswordPopup(false)
+        setChangePasswordData({
+          currentPassword: '',
+          newPassword: '',
+          confirmPassword: ''
+        })
+      }
+    } catch (error) {
+      console.error('Change password error:', error)
+      if (error.response && error.response.data && error.response.data.error) {
+        setChangePasswordError(error.response.data.error)
+        toast.error(error.response.data.error)
+      } else {
+        setChangePasswordError('Failed to change password. Please try again.')
+        toast.error('Failed to change password. Please try again.')
+      }
+    } finally {
+      setChangePasswordLoading(false)
+    }
+  }
+
+  const handleLogout = async () => {
+    try {
+      // Call logout API to clear server-side session
+      await axios.post('/api/auth/logout')
+    } catch (error) {
+      console.error('Logout API error:', error)
+      // Continue with client-side logout even if API fails
+    }
+
+    // Clear local storage
+    localStorage.removeItem('token')
+    localStorage.removeItem('user')
+
+    // Show success message
+    toast.success('Logged out successfully!')
+
+    // Redirect to login page
+    router.push('/login')
+  }
+
+  const handleContactDetailsSubmit = async (e) => {
+    e.preventDefault()
+    setContactDetailsLoading(true)
+    setContactDetailsError('')
+
+    try {
+      const token = localStorage.getItem('token')
+      if (!token) {
+        setContactDetailsError('Authentication token not found. Please log in again.')
+        return
+      }
+
+      const response = await axios.put('/api/user/profile', contactDetailsData, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      })
+
+      if (response.data && response.data.user) {
+        setUserData(response.data.user)
+        // Update localStorage with new user data
+        localStorage.setItem('user', JSON.stringify(response.data.user))
+        toast.success('Contact details updated successfully!')
+      }
+    } catch (error) {
+      console.error('Contact details update error:', error)
+      if (error.response && error.response.data && error.response.data.error) {
+        setContactDetailsError(error.response.data.error)
+        toast.error(error.response.data.error)
+      } else {
+        setContactDetailsError('Failed to update contact details. Please try again.')
+        toast.error('Failed to update contact details. Please try again.')
+      }
+    } finally {
+      setContactDetailsLoading(false)
+    }
+  }
+
+  const handleContactDetailsInputChange = (field, value) => {
+    setContactDetailsData(prev => ({ ...prev, [field]: value }))
+    if (contactDetailsError) setContactDetailsError('')
+  }
+
+  const handleBillingInfoSubmit = async (e) => {
+    e.preventDefault()
+    setBillingInfoLoading(true)
+    setBillingInfoError('')
+
+    try {
+      const token = localStorage.getItem('token')
+      if (!token) {
+        setBillingInfoError('Authentication token not found. Please log in again.')
+        return
+      }
+
+      const response = await axios.post('/api/billing', billingInfoData, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      })
+
+      if (response.data && response.data.billingInfo) {
+        toast.success('Billing information saved successfully!')
+      }
+    } catch (error) {
+      console.error('Billing info save error:', error)
+      if (error.response && error.response.data && error.response.data.error) {
+        setBillingInfoError(error.response.data.error)
+        toast.error(error.response.data.error)
+      } else {
+        setBillingInfoError('Failed to save billing information. Please try again.')
+        toast.error('Failed to save billing information. Please try again.')
+      }
+    } finally {
+      setBillingInfoLoading(false)
+    }
+  }
+
+  const handleBillingInfoInputChange = (field, value) => {
+    setBillingInfoData(prev => ({ ...prev, [field]: value }))
+    if (billingInfoError) setBillingInfoError('')
+  }
+
+  const handleSageLoginSubmit = async (e) => {
+    e.preventDefault()
+    setSageLoginLoading(true)
+    setSageLoginError('')
+
+    try {
+      const token = localStorage.getItem('token')
+      if (!token) {
+        setSageLoginError('Authentication token not found. Please log in again.')
+        return
+      }
+
+      const response = await axios.put('/api/sage-login', sageLoginData, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      })
+
+      if (response.data && response.data.message) {
+        toast.success('Sage login details updated successfully!')
+      }
+    } catch (error) {
+      console.error('Sage login update error:', error)
+      if (error.response && error.response.data && error.response.data.error) {
+        setSageLoginError(error.response.data.error)
+        toast.error(error.response.data.error)
+      } else {
+        setSageLoginError('Failed to update Sage login details. Please try again.')
+        toast.error('Failed to update Sage login details. Please try again.')
+      }
+    } finally {
+      setSageLoginLoading(false)
+    }
+  }
+
+  const handleSageLoginInputChange = (field, value) => {
+    setSageLoginData(prev => ({ ...prev, [field]: value }))
+    if (sageLoginError) setSageLoginError('')
   }
 
   const tabs = [
@@ -80,7 +548,13 @@ export default function Account() {
     { id: 'payments', label: 'Payments & Subscription' },
     { id: 'contact', label: 'Contact Details' },
     { id: 'billing', label: 'Billing Information' },
+    { id: 'sage-login', label: 'Sage Login Details' },
   ]
+
+  // Show loader while data is loading
+  if (userDataLoading) {
+    return <PageLoader />
+  }
 
   return (
     <div className="min-h-screen bg-gray-100 flex">
@@ -121,7 +595,7 @@ export default function Account() {
             {/* Right Side Button */}
             <div className="relative">
               <button 
-                onClick={() => setActiveTab('connect-sage')}
+                onClick={() => setActiveTab('sage-login')}
                 className="px-6 py-2 bg-emerald-500 text-white rounded-md hover:bg-emerald-600 transition-colors text-sm font-medium"
               >
                 Connect with Sage
@@ -195,7 +669,10 @@ export default function Account() {
                       <h2 className="text-3xl font-bold text-gray-900 mb-2">My Profile</h2>
                       <p className="text-gray-600 text-lg">Manage your account settings, security preferences, and personal information</p>
                     </div>
-                    <button className="px-6 py-3 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors text-sm font-semibold shadow-md">
+                    <button 
+                      onClick={handleLogout}
+                      className="px-6 py-3 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors text-sm font-semibold shadow-md"
+                    >
                       <i className="ri-logout-box-line mr-2"></i>
                       Logout
                     </button>
@@ -226,11 +703,13 @@ export default function Account() {
                       {/* Profile Avatar and Name */}
                       <div className="flex items-center gap-6 mb-6">
                         <div className="w-20 h-20 bg-emerald-500 rounded-full flex items-center justify-center text-white text-2xl font-bold shadow-lg">
-                          JD
+                          {userData ? `${userData.firstName?.[0] || ''}${userData.lastName?.[0] || ''}`.toUpperCase() : 'U'}
                         </div>
                         <div>
-                          <h4 className="text-xl font-semibold text-gray-900">John Doe</h4>
-                          <p className="text-gray-600 text-lg">john.doe@example.com</p>
+                          <h4 className="text-xl font-semibold text-gray-900">
+                            {userData ? `${userData.firstName || ''} ${userData.lastName || ''}`.trim() || 'User' : 'Loading...'}
+                          </h4>
+                          <p className="text-gray-600 text-lg">{userData?.email || 'Loading...'}</p>
                         </div>
                       </div>
 
@@ -239,29 +718,33 @@ export default function Account() {
                         <div className="grid grid-cols-2 gap-4">
                           <div className="bg-gray-50 rounded-lg p-4">
                             <label className="block text-sm font-medium text-gray-700 mb-1">First Name</label>
-                            <p className="text-gray-900 font-medium">John</p>
+                            <p className="text-gray-900 font-medium">{userData?.firstName || 'Not provided'}</p>
                           </div>
                           <div className="bg-gray-50 rounded-lg p-4">
                             <label className="block text-sm font-medium text-gray-700 mb-1">Last Name</label>
-                            <p className="text-gray-900 font-medium">Doe</p>
+                            <p className="text-gray-900 font-medium">{userData?.lastName || 'Not provided'}</p>
                           </div>
                         </div>
                         <div className="bg-gray-50 rounded-lg p-4">
                           <label className="block text-sm font-medium text-gray-700 mb-1">Email Address</label>
-                          <p className="text-gray-900 font-medium">john.doe@example.com</p>
+                          <p className="text-gray-900 font-medium">{userData?.email || 'Not provided'}</p>
                         </div>
                         <div className="bg-gray-50 rounded-lg p-4">
-                          <label className="block text-sm font-medium text-gray-700 mb-1">Phone Number</label>
-                          <p className="text-gray-900 font-medium">+1 (555) 123-4567</p>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">Mobile Number</label>
+                          <p className="text-gray-900 font-medium">{userData?.mobileNumber || 'Not provided'}</p>
+                        </div>
+                        <div className="bg-gray-50 rounded-lg p-4">
+                          <label className="block text-sm font-medium text-gray-700 mb-1">Telephone Number</label>
+                          <p className="text-gray-900 font-medium">{userData?.telephoneNumber || 'Not provided'}</p>
                         </div>
                         <div className="grid grid-cols-2 gap-4">
                           <div className="bg-gray-50 rounded-lg p-4">
-                            <label className="block text-sm font-medium text-gray-700 mb-1">Where Found Us</label>
-                            <p className="text-gray-900 font-medium">Google Search</p>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">Country</label>
+                            <p className="text-gray-900 font-medium">{userData?.country || 'Not provided'}</p>
                           </div>
                           <div className="bg-gray-50 rounded-lg p-4">
-                            <label className="block text-sm font-medium text-gray-700 mb-1">Active Companies</label>
-                            <p className="text-gray-900 font-medium">3 Companies</p>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">Where You Found Us</label>
+                            <p className="text-gray-900 font-medium">{userData?.whereYouFoundUs || 'Not provided'}</p>
                           </div>
                         </div>
                       </div>
@@ -277,17 +760,34 @@ export default function Account() {
 
                     <div className="p-6 space-y-4">
                       {/* Email Verification Alert */}
-                      <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-                        <div className="flex items-start space-x-3">
-                          <div className="shrink-0 w-10 h-10 bg-yellow-100 rounded-full flex items-center justify-center">
-                            <i className="ri-alert-line text-yellow-600 text-lg"></i>
-                          </div>
-                          <div>
-                            <h4 className="font-semibold text-yellow-800 mb-1">Email Not Verified</h4>
-                            <p className="text-yellow-700 text-sm">Please verify your email address to secure your account.</p>
+                      {userData && !userData.emailVerified && (
+                        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                          <div className="flex items-start space-x-3">
+                            <div className="shrink-0 w-10 h-10 bg-yellow-100 rounded-full flex items-center justify-center">
+                              <i className="ri-alert-line text-yellow-600 text-lg"></i>
+                            </div>
+                            <div>
+                              <h4 className="font-semibold text-yellow-800 mb-1">Email Not Verified</h4>
+                              <p className="text-yellow-700 text-sm">Please verify your email address to secure your account.</p>
+                            </div>
                           </div>
                         </div>
-                      </div>
+                      )}
+
+                      {/* Email Verified Card */}
+                      {userData && userData.emailVerified && (
+                        <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+                          <div className="flex items-start space-x-3">
+                            <div className="shrink-0 w-10 h-10 bg-green-100 rounded-full flex items-center justify-center">
+                              <i className="ri-mail-check-line text-green-600 text-lg"></i>
+                            </div>
+                            <div>
+                              <h4 className="font-semibold text-green-800 mb-1">Email Verified</h4>
+                              <p className="text-green-700 text-sm">Your email address has been successfully verified.</p>
+                            </div>
+                          </div>
+                        </div>
+                      )}
 
                       {/* Member Since */}
                       <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
@@ -297,7 +797,9 @@ export default function Account() {
                           </div>
                           <div>
                             <h4 className="font-semibold text-blue-800 mb-1">Member Since</h4>
-                            <p className="text-blue-700 text-sm">January 2024</p>
+                            <p className="text-blue-700 text-sm">
+                              {userData?.createdAt ? new Date(userData.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long' }) : 'Not available'}
+                            </p>
                           </div>
                         </div>
                       </div>
@@ -310,7 +812,9 @@ export default function Account() {
                           </div>
                           <div>
                             <h4 className="font-semibold text-green-800 mb-1">Last Login</h4>
-                            <p className="text-green-700 text-sm">2 hours ago</p>
+                            <p className="text-green-700 text-sm">
+                              {userData?.lastLogin ? new Date(userData.lastLogin).toLocaleString() : 'Not available'}
+                            </p>
                           </div>
                         </div>
                       </div>
@@ -600,15 +1104,26 @@ export default function Account() {
                     </div>
 
                     <div className="p-6">
-                      <form className="space-y-6">
+                      <form onSubmit={handleContactDetailsSubmit} className="space-y-6">
+                        
+                        {/* Error Message */}
+                        {contactDetailsError && (
+                          <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg flex items-center">
+                            <i className="ri-error-warning-line mr-2"></i>
+                            <div>{contactDetailsError}</div>
+                          </div>
+                        )}
+
                         <div className="grid grid-cols-1 gap-4">
                           <div>
                             <label className="block text-sm font-medium text-gray-700 mb-2">First Name</label>
                             <input
                               type="text"
-                              defaultValue="John"
+                              value={contactDetailsData.firstName}
+                              onChange={(e) => handleContactDetailsInputChange('firstName', e.target.value)}
                               className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors"
                               placeholder="Enter your first name"
+                              disabled={contactDetailsLoading}
                             />
                           </div>
 
@@ -616,9 +1131,11 @@ export default function Account() {
                             <label className="block text-sm font-medium text-gray-700 mb-2">Last Name</label>
                             <input
                               type="text"
-                              defaultValue="Doe"
+                              value={contactDetailsData.lastName}
+                              onChange={(e) => handleContactDetailsInputChange('lastName', e.target.value)}
                               className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors"
                               placeholder="Enter your last name"
+                              disabled={contactDetailsLoading}
                             />
                           </div>
 
@@ -626,9 +1143,11 @@ export default function Account() {
                             <label className="block text-sm font-medium text-gray-700 mb-2">Email Address</label>
                             <input
                               type="email"
-                              defaultValue="john.doe@example.com"
+                              value={contactDetailsData.email}
+                              onChange={(e) => handleContactDetailsInputChange('email', e.target.value)}
                               className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors"
                               placeholder="Enter your email address"
+                              disabled={contactDetailsLoading}
                             />
                           </div>
 
@@ -636,9 +1155,11 @@ export default function Account() {
                             <label className="block text-sm font-medium text-gray-700 mb-2">Phone Number</label>
                             <input
                               type="tel"
-                              defaultValue="+1 (555) 123-4567"
+                              value={contactDetailsData.mobileNumber}
+                              onChange={(e) => handleContactDetailsInputChange('mobileNumber', e.target.value)}
                               className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors"
                               placeholder="Enter your phone number"
+                              disabled={contactDetailsLoading}
                             />
                           </div>
 
@@ -646,9 +1167,11 @@ export default function Account() {
                             <label className="block text-sm font-medium text-gray-700 mb-2">Telephone Number</label>
                             <input
                               type="tel"
-                              defaultValue="+27 21 123 4567"
+                              value={contactDetailsData.telephoneNumber}
+                              onChange={(e) => handleContactDetailsInputChange('telephoneNumber', e.target.value)}
                               className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors"
                               placeholder="Enter your telephone number"
+                              disabled={contactDetailsLoading}
                             />
                           </div>
                         </div>
@@ -656,10 +1179,20 @@ export default function Account() {
                         <div className="pt-4 border-t border-gray-200">
                           <button
                             type="submit"
-                            className="w-full px-6 py-3 bg-emerald-500 text-white rounded-lg hover:bg-emerald-600 transition-colors text-sm font-semibold shadow-md"
+                            disabled={contactDetailsLoading}
+                            className="w-full px-6 py-3 bg-emerald-500 text-white rounded-lg hover:bg-emerald-600 disabled:bg-emerald-300 disabled:cursor-not-allowed transition-colors text-sm font-semibold shadow-md flex items-center justify-center"
                           >
-                            <i className="ri-save-line mr-2"></i>
-                            Save Changes
+                            {contactDetailsLoading ? (
+                              <>
+                                <i className="ri-loader-4-line animate-spin mr-2"></i>
+                                Saving...
+                              </>
+                            ) : (
+                              <>
+                                <i className="ri-save-line mr-2"></i>
+                                Save Changes
+                              </>
+                            )}
                           </button>
                         </div>
                       </form>
@@ -749,7 +1282,17 @@ export default function Account() {
                     </div>
 
                     <div className="p-6 space-y-8">
-                      {/* Billing Address Section */}
+                      <form onSubmit={handleBillingInfoSubmit} className="space-y-8">
+                        
+                        {/* Error Message */}
+                        {billingInfoError && (
+                          <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg flex items-center">
+                            <i className="ri-error-warning-line mr-2"></i>
+                            <div>{billingInfoError}</div>
+                          </div>
+                        )}
+
+                        {/* Billing Address Section */}
                       <div>
                         <h4 className="text-lg font-semibold text-gray-900 mb-4 flex items-center">
                           <i className="ri-map-pin-line mr-2 text-emerald-600"></i>
@@ -761,18 +1304,22 @@ export default function Account() {
                               <label className="block text-sm font-medium text-gray-700 mb-2">Street Address</label>
                               <input
                                 type="text"
-                                defaultValue="123 Business Street"
+                                value={billingInfoData.streetAddress}
+                                onChange={(e) => handleBillingInfoInputChange('streetAddress', e.target.value)}
                                 className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors"
                                 placeholder="Enter street address"
+                                disabled={billingInfoLoading}
                               />
                             </div>
                             <div>
                               <label className="block text-sm font-medium text-gray-700 mb-2">City</label>
                               <input
                                 type="text"
-                                defaultValue="Cape Town"
+                                value={billingInfoData.city}
+                                onChange={(e) => handleBillingInfoInputChange('city', e.target.value)}
                                 className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors"
                                 placeholder="Enter city"
+                                disabled={billingInfoLoading}
                               />
                             </div>
                           </div>
@@ -782,25 +1329,35 @@ export default function Account() {
                               <label className="block text-sm font-medium text-gray-700 mb-2">State/Province</label>
                               <input
                                 type="text"
-                                defaultValue="Western Cape"
+                                value={billingInfoData.stateProvince}
+                                onChange={(e) => handleBillingInfoInputChange('stateProvince', e.target.value)}
                                 className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors"
                                 placeholder="Enter state/province"
+                                disabled={billingInfoLoading}
                               />
                             </div>
                             <div>
                               <label className="block text-sm font-medium text-gray-700 mb-2">Postal Code</label>
                               <input
                                 type="text"
-                                defaultValue="8001"
+                                value={billingInfoData.postalCode}
+                                onChange={(e) => handleBillingInfoInputChange('postalCode', e.target.value)}
                                 className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors"
                                 placeholder="Enter postal code"
+                                disabled={billingInfoLoading}
                               />
                             </div>
                           </div>
 
                           <div>
                             <label className="block text-sm font-medium text-gray-700 mb-2">Country</label>
-                            <select className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors">
+                            <select
+                              value={billingInfoData.country}
+                              onChange={(e) => handleBillingInfoInputChange('country', e.target.value)}
+                              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors"
+                              disabled={billingInfoLoading}
+                            >
+                              <option value="">Select a country</option>
                               <option value="ZA">South Africa</option>
                               <option value="US">United States</option>
                               <option value="GB">United Kingdom</option>
@@ -822,9 +1379,11 @@ export default function Account() {
                             <label className="block text-sm font-medium text-gray-700 mb-2">Contact Name</label>
                             <input
                               type="text"
-                              defaultValue="John Doe"
+                              value={billingInfoData.contactName}
+                              onChange={(e) => handleBillingInfoInputChange('contactName', e.target.value)}
                               className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors"
                               placeholder="Enter contact name"
+                              disabled={billingInfoLoading}
                             />
                           </div>
 
@@ -832,9 +1391,11 @@ export default function Account() {
                             <label className="block text-sm font-medium text-gray-700 mb-2">Contact Email</label>
                             <input
                               type="email"
-                              defaultValue="billing@example.com"
+                              value={billingInfoData.contactEmail}
+                              onChange={(e) => handleBillingInfoInputChange('contactEmail', e.target.value)}
                               className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors"
                               placeholder="Enter contact email"
+                              disabled={billingInfoLoading}
                             />
                           </div>
 
@@ -842,9 +1403,11 @@ export default function Account() {
                             <label className="block text-sm font-medium text-gray-700 mb-2">Contact Phone</label>
                             <input
                               type="tel"
-                              defaultValue="+27 21 123 4567"
+                              value={billingInfoData.contactPhone}
+                              onChange={(e) => handleBillingInfoInputChange('contactPhone', e.target.value)}
                               className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors"
                               placeholder="Enter contact phone"
+                              disabled={billingInfoLoading}
                             />
                           </div>
                         </div>
@@ -854,12 +1417,23 @@ export default function Account() {
                       <div className="pt-4 border-t border-gray-200">
                         <button
                           type="submit"
-                          className="w-full px-6 py-3 bg-emerald-500 text-white rounded-lg hover:bg-emerald-600 transition-colors text-sm font-semibold shadow-md"
+                          disabled={billingInfoLoading}
+                          className="w-full px-6 py-3 bg-emerald-500 text-white rounded-lg hover:bg-emerald-600 disabled:bg-emerald-300 disabled:cursor-not-allowed transition-colors text-sm font-semibold shadow-md flex items-center justify-center"
                         >
-                          <i className="ri-save-line mr-2"></i>
-                          Save Billing Information
+                          {billingInfoLoading ? (
+                            <>
+                              <i className="ri-loader-4-line animate-spin mr-2"></i>
+                              Saving...
+                            </>
+                          ) : (
+                            <>
+                              <i className="ri-save-line mr-2"></i>
+                              Save Billing Information
+                            </>
+                          )}
                         </button>
                       </div>
+                      </form>
                     </div>
                   </div>
 
@@ -944,9 +1518,9 @@ export default function Account() {
               </div>
             )}
 
-            {activeTab === 'connect-sage' && (
+            {activeTab === 'sage-login' && (
               <div>
-               
+                
 
                 {/* Two Separate Cards Layout */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
@@ -957,122 +1531,145 @@ export default function Account() {
                       <p className="text-gray-600 text-sm">Enter your Sage One reseller account credentials</p>
                     </div>
 
-                    <div className="p-6">
-                      <form className="space-y-6">
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">Sage Email</label>
-                          <input
-                            type="email"
-                            placeholder="Enter your Sage One email"
-                            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors"
-                          />
-                        </div>
+                    <div className="p-6 space-y-8">
+                      <form onSubmit={handleSageLoginSubmit} className="space-y-8">
+                        
+                        {/* Error Message */}
+                        {sageLoginError && (
+                          <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg flex items-center">
+                            <i className="ri-error-warning-line mr-2"></i>
+                            <div>{sageLoginError}</div>
+                          </div>
+                        )}
 
+                        {/* Sage Login Details Section */}
                         <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">Sage Password</label>
-                          <input
-                            type="password"
-                            placeholder="Enter your Sage One password"
-                            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors"
-                          />
-                        </div>
-
-                        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                          <div className="flex items-start space-x-3">
-                            <div className="shrink-0 w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
-                              <i className="ri-information-line text-blue-600"></i>
-                            </div>
+                          <h4 className="text-lg font-semibold text-gray-900 mb-4 flex items-center">
+                            <i className="ri-user-line mr-2 text-emerald-600"></i>
+                            Sage Account Credentials
+                          </h4>
+                          <div className="space-y-4">
                             <div>
-                              <h4 className="font-medium text-blue-800 mb-1">Important Note</h4>
-                              <p className="text-blue-700 text-sm">Your Sage credentials are encrypted and securely stored. We only use them to sync data between your POS and accounting systems.</p>
+                              <label className="block text-sm font-medium text-gray-700 mb-2">Sage Username</label>
+                              <input
+                                type="text"
+                                value={sageLoginData.sageUsername}
+                                onChange={(e) => handleSageLoginInputChange('sageUsername', e.target.value)}
+                                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors"
+                                placeholder="Enter your Sage username"
+                                disabled={sageLoginLoading}
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-sm font-medium text-gray-700 mb-2">Sage Password</label>
+                              <div className="relative">
+                                <input
+                                  type={showSagePassword ? "text" : "password"}
+                                  value={sageLoginData.sagePassword}
+                                  onChange={(e) => handleSageLoginInputChange('sagePassword', e.target.value)}
+                                  className="w-full px-4 py-3 pr-12 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors"
+                                  placeholder="Enter your Sage password"
+                                  disabled={sageLoginLoading}
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => setShowSagePassword(!showSagePassword)}
+                                  className="absolute inset-y-0 right-0 pr-4 flex items-center text-gray-400 hover:text-gray-600 transition-colors"
+                                  disabled={sageLoginLoading}
+                                >
+                                  <i className={`ri-eye${showSagePassword ? '-off' : ''}-line`}></i>
+                                </button>
+                              </div>
                             </div>
                           </div>
                         </div>
 
-                        <button
-                          type="submit"
-                          className="w-full px-6 py-3 bg-emerald-500 text-white rounded-lg hover:bg-emerald-600 transition-colors text-sm font-semibold shadow-md flex items-center justify-center"
-                        >
-                          <i className="ri-link-m mr-2"></i>
-                          Connect to Sage One
-                        </button>
+                        {/* Save Button */}
+                        <div className="pt-4 border-t border-gray-200">
+                          <button
+                            type="submit"
+                            disabled={sageLoginLoading}
+                            className="w-full px-6 py-3 bg-emerald-500 text-white rounded-lg hover:bg-emerald-600 disabled:bg-emerald-300 disabled:cursor-not-allowed transition-colors text-sm font-semibold shadow-md flex items-center justify-center"
+                          >
+                            {sageLoginLoading ? (
+                              <>
+                                <i className="ri-loader-4-line animate-spin mr-2"></i>
+                                Saving...
+                              </>
+                            ) : (
+                              <>
+                                <i className="ri-save-line mr-2"></i>
+                                Save Sage Login Details
+                              </>
+                            )}
+                          </button>
+                        </div>
                       </form>
                     </div>
                   </div>
 
-                  {/* Right Card - Instructions */}
+                  {/* Right Card - Important Guidelines */}
                   <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
                     <div className="p-6 border-b border-gray-200">
-                      <h3 className="text-xl font-semibold text-gray-900">How to Create Your Sage One Account</h3>
-                      <p className="text-gray-600 text-sm">Step-by-step guide to set up integration</p>
+                      <h3 className="text-xl font-semibold text-gray-900">Important Guidelines</h3>
+                      <p className="text-gray-600 text-sm">Essential information about Sage integration</p>
                     </div>
 
                     <div className="p-6 space-y-6">
-                      <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-4">
-                        <div className="flex items-start space-x-3">
-                          <div className="shrink-0 w-8 h-8 bg-emerald-100 rounded-full flex items-center justify-center">
-                            <span className="text-emerald-600 font-bold text-sm">1</span>
-                          </div>
-                          <div>
-                            <h4 className="font-semibold text-emerald-800 mb-1">Visit Sage One Resellers</h4>
-                            <p className="text-emerald-700 text-sm">Go to <strong>resellers.accounting.sageone.co.za</strong> to create your reseller account.</p>
-                          </div>
-                        </div>
-                      </div>
-
                       <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
                         <div className="flex items-start space-x-3">
-                          <div className="shrink-0 w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
-                            <span className="text-blue-600 font-bold text-sm">2</span>
+                          <div className="shrink-0 w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
+                            <i className="ri-information-line text-blue-600 text-lg"></i>
                           </div>
                           <div>
-                            <h4 className="font-semibold text-blue-800 mb-1">Complete Registration</h4>
-                            <p className="text-blue-700 text-sm">Fill out the registration form with your business details and contact information.</p>
+                            <h4 className="font-semibold text-blue-800 mb-2">Secure Storage</h4>
+                            <p className="text-blue-700 text-sm">Your Sage credentials are encrypted and securely stored in our database. We use industry-standard encryption to protect your sensitive information.</p>
                           </div>
                         </div>
                       </div>
 
-                      <div className="bg-purple-50 border border-purple-200 rounded-lg p-4">
+                      <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
                         <div className="flex items-start space-x-3">
-                          <div className="shrink-0 w-8 h-8 bg-purple-100 rounded-full flex items-center justify-center">
-                            <span className="text-purple-600 font-bold text-sm">3</span>
+                          <div className="shrink-0 w-8 h-8 bg-yellow-100 rounded-full flex items-center justify-center">
+                            <i className="ri-alert-line text-yellow-600 text-lg"></i>
                           </div>
                           <div>
-                            <h4 className="font-semibold text-purple-800 mb-1">Verify Your Account</h4>
-                            <p className="text-purple-700 text-sm">Check your email and verify your account using the confirmation link sent by Sage.</p>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="bg-orange-50 border border-orange-200 rounded-lg p-4">
-                        <div className="flex items-start space-x-3">
-                          <div className="shrink-0 w-8 h-8 bg-orange-100 rounded-full flex items-center justify-center">
-                            <span className="text-orange-600 font-bold text-sm">4</span>
-                          </div>
-                          <div>
-                            <h4 className="font-semibold text-orange-800 mb-1">Set Up Your Company</h4>
-                            <p className="text-orange-700 text-sm">Create your company profile and configure your accounting settings in Sage One.</p>
+                            <h4 className="font-semibold text-yellow-800 mb-2">Account Verification</h4>
+                            <p className="text-yellow-700 text-sm">Ensure your Sage credentials are correct and your account is active. We'll use these credentials to sync data between your POS and Sage accounting systems.</p>
                           </div>
                         </div>
                       </div>
 
                       <div className="bg-green-50 border border-green-200 rounded-lg p-4">
                         <div className="flex items-start space-x-3">
-                          <div className="shrink-0 w-8 h-8 bg-green-100 rounded-full flex items-center justify-center">
-                            <span className="text-green-600 font-bold text-sm">5</span>
+                          <div className="shrink-0 w-10 h-10 bg-green-100 rounded-full flex items-center justify-center">
+                            <i className="ri-refresh-line text-green-600 text-lg"></i>
                           </div>
                           <div>
-                            <h4 className="font-semibold text-green-800 mb-1">Connect to POS</h4>
-                            <p className="text-green-700 text-sm">Return here and enter your Sage One credentials to establish the connection with your POS system.</p>
+                            <h4 className="font-semibold text-green-800 mb-2">Automatic Sync</h4>
+                            <p className="text-green-700 text-sm">Once configured, your sales data will automatically sync with Sage One, eliminating manual data entry and ensuring accurate financial reporting.</p>
                           </div>
                         </div>
                       </div>
 
-                      <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                      <div className="bg-purple-50 border border-purple-200 rounded-lg p-4">
+                        <div className="flex items-start space-x-3">
+                          <div className="shrink-0 w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center">
+                            <i className="ri-shield-check-line text-purple-600 text-lg"></i>
+                          </div>
+                          <div>
+                            <h4 className="font-semibold text-purple-800 mb-2">Data Privacy</h4>
+                            <p className="text-purple-700 text-sm">We only access the minimum data required for integration. Your Sage credentials are never shared with third parties or used for any other purpose.</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="bg-red-50 border border-red-200 rounded-lg p-4">
                         <div className="text-center">
-                          <i className="ri-lightbulb-line text-yellow-600 text-2xl mb-2 block"></i>
-                          <h5 className="font-semibold text-yellow-800 mb-1">Integration Benefits</h5>
-                          <p className="text-yellow-700 text-sm">Once connected, your sales data will automatically sync with your accounting system, eliminating manual data entry and reducing errors.</p>
+                          <i className="ri-error-warning-line text-red-600 text-2xl mb-2 block"></i>
+                          <h5 className="font-semibold text-red-800 mb-1">Important Notice</h5>
+                          <p className="text-red-700 text-sm">Keep your Sage credentials up to date. If you change your Sage password, update it here immediately to maintain the integration.</p>
                         </div>
                       </div>
 
@@ -1080,7 +1677,7 @@ export default function Account() {
                         <div className="text-center">
                           <i className="ri-customer-service-2-line text-gray-600 text-2xl mb-2 block"></i>
                           <h5 className="font-semibold text-gray-800 mb-1">Need Help?</h5>
-                          <p className="text-gray-600 text-sm">Contact our support team if you encounter any issues during the setup process.</p>
+                          <p className="text-gray-600 text-sm">Contact our support team if you have questions about Sage integration or encounter any issues with your credentials.</p>
                         </div>
                       </div>
                     </div>
@@ -1108,55 +1705,95 @@ export default function Account() {
                 </button>
               </div>
 
-              <div className="space-y-4">
+              {editProfileError && (
+                <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-md">
+                  <div className="flex items-start space-x-2">
+                    <i className="ri-error-warning-line text-red-600 mt-0.5"></i>
+                    <p className="text-sm text-red-800">{editProfileError}</p>
+                  </div>
+                </div>
+              )}
+
+              <form onSubmit={handleEditProfileSubmit} className="space-y-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">First Name</label>
                   <input
                     type="text"
-                    defaultValue="John"
+                    value={editProfileData.firstName}
+                    onChange={(e) => handleEditProfileInputChange('firstName', e.target.value)}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    placeholder="Enter your first name"
                   />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Last Name</label>
                   <input
                     type="text"
-                    defaultValue="Doe"
+                    value={editProfileData.lastName}
+                    onChange={(e) => handleEditProfileInputChange('lastName', e.target.value)}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    placeholder="Enter your last name"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Email Address</label>
-                  <input
-                    type="email"
-                    defaultValue="john.doe@example.com"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Phone Number</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Mobile Number</label>
                   <input
                     type="tel"
-                    defaultValue="+1 (555) 123-4567"
+                    value={editProfileData.mobileNumber}
+                    onChange={(e) => handleEditProfileInputChange('mobileNumber', e.target.value)}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    placeholder="Enter your mobile number"
                   />
                 </div>
-              </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Telephone Number</label>
+                  <input
+                    type="tel"
+                    value={editProfileData.telephoneNumber}
+                    onChange={(e) => handleEditProfileInputChange('telephoneNumber', e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    placeholder="Enter your telephone number"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Country</label>
+                  <input
+                    type="text"
+                    value={editProfileData.country}
+                    onChange={(e) => handleEditProfileInputChange('country', e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    placeholder="Enter your country"
+                  />
+                </div>
 
-              <div className="flex justify-end space-x-3 mt-6">
-                <button
-                  onClick={handleCloseEditProfilePopup}
-                  className="px-4 py-2 text-sm text-gray-600 hover:text-gray-800 transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleCloseEditProfilePopup}
-                  className="px-4 py-2 bg-emerald-500 text-white text-sm rounded-md hover:bg-emerald-600 transition-colors"
-                >
-                  Save Changes
-                </button>
-              </div>
+                <div className="flex justify-end space-x-3 mt-6">
+                  <button
+                    type="button"
+                    onClick={handleCloseEditProfilePopup}
+                    className="px-4 py-2 text-sm text-gray-600 hover:text-gray-800 transition-colors"
+                    disabled={editProfileLoading}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 bg-emerald-500 text-white text-sm rounded-md hover:bg-emerald-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
+                    disabled={editProfileLoading}
+                  >
+                    {editProfileLoading ? (
+                      <>
+                        <i className="ri-loader-4-line animate-spin mr-2"></i>
+                        Saving...
+                      </>
+                    ) : (
+                      <>
+                        <i className="ri-save-line mr-2"></i>
+                        Save Changes
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         </div>
@@ -1172,67 +1809,129 @@ export default function Account() {
                 <button
                   onClick={handleCloseChangePasswordPopup}
                   className="text-gray-400 hover:text-gray-600 transition-colors"
+                  disabled={changePasswordLoading}
                 >
                   <i className="ri-close-line text-xl"></i>
                 </button>
               </div>
 
-              <div className="space-y-4">
+              {changePasswordError && (
+                <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-md">
+                  <div className="flex items-start space-x-2">
+                    <i className="ri-error-warning-line text-red-600 mt-0.5"></i>
+                    <p className="text-sm text-red-800">{changePasswordError}</p>
+                  </div>
+                </div>
+              )}
+
+              <form onSubmit={handleChangePasswordSubmit} className="space-y-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Current Password</label>
-                  <input
-                    type="password"
-                    placeholder="Enter your current password"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-yellow-500"
-                  />
+                  <div className="relative">
+                    <input
+                      type={showCurrentPassword ? "text" : "password"}
+                      value={changePasswordData.currentPassword}
+                      onChange={(e) => handleChangePasswordInputChange('currentPassword', e.target.value)}
+                      className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-yellow-500"
+                      placeholder="Enter your current password"
+                      disabled={changePasswordLoading}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+                      className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600"
+                      disabled={changePasswordLoading}
+                    >
+                      <i className={`ri-eye${showCurrentPassword ? '-off' : ''}-line`}></i>
+                    </button>
+                  </div>
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">New Password</label>
-                  <input
-                    type="password"
-                    placeholder="Enter your new password"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-yellow-500"
-                  />
+                  <div className="relative">
+                    <input
+                      type={showNewPassword ? "text" : "password"}
+                      value={changePasswordData.newPassword}
+                      onChange={(e) => handleChangePasswordInputChange('newPassword', e.target.value)}
+                      className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-yellow-500"
+                      placeholder="Enter your new password"
+                      disabled={changePasswordLoading}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPassword(!showNewPassword)}
+                      className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600"
+                      disabled={changePasswordLoading}
+                    >
+                      <i className={`ri-eye${showNewPassword ? '-off' : ''}-line`}></i>
+                    </button>
+                  </div>
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Confirm New Password</label>
-                  <input
-                    type="password"
-                    placeholder="Confirm your new password"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-yellow-500"
-                  />
-                </div>
-              </div>
-
-              <div className="mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded-md">
-                <div className="flex items-start space-x-2">
-                  <i className="ri-information-line text-yellow-600 mt-0.5"></i>
-                  <div className="text-sm text-yellow-800">
-                    <p className="font-medium mb-1">Password Requirements:</p>
-                    <ul className="text-xs space-y-1">
-                      <li>• At least 8 characters long</li>
-                      <li>• Include uppercase and lowercase letters</li>
-                      <li>• Include at least one number</li>
-                      <li>• Include at least one special character</li>
-                    </ul>
+                  <div className="relative">
+                    <input
+                      type={showConfirmPassword ? "text" : "password"}
+                      value={changePasswordData.confirmPassword}
+                      onChange={(e) => handleChangePasswordInputChange('confirmPassword', e.target.value)}
+                      className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-yellow-500"
+                      placeholder="Confirm your new password"
+                      disabled={changePasswordLoading}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                      className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600"
+                      disabled={changePasswordLoading}
+                    >
+                      <i className={`ri-eye${showConfirmPassword ? '-off' : ''}-line`}></i>
+                    </button>
                   </div>
                 </div>
-              </div>
 
-              <div className="flex justify-end space-x-3 mt-6">
-                <button
-                  onClick={handleCloseChangePasswordPopup}
-                  className="px-4 py-2 text-sm text-gray-600 hover:text-gray-800 transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleCloseChangePasswordPopup}
-                  className="px-4 py-2 bg-yellow-500 text-white text-sm rounded-md hover:bg-yellow-600 transition-colors"
-                >
-                  Update Password
-                </button>
-              </div>
+                <div className="mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded-md">
+                  <div className="flex items-start space-x-2">
+                    <i className="ri-information-line text-yellow-600 mt-0.5"></i>
+                    <div className="text-sm text-yellow-800">
+                      <p className="font-medium mb-1">Password Requirements:</p>
+                      <ul className="text-xs space-y-1">
+                        <li>• At least 8 characters long</li>
+                        <li>• Include uppercase and lowercase letters</li>
+                        <li>• Include at least one number</li>
+                        <li>• Include at least one special character</li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex justify-end space-x-3 mt-6">
+                  <button
+                    type="button"
+                    onClick={handleCloseChangePasswordPopup}
+                    className="px-4 py-2 text-sm text-gray-600 hover:text-gray-800 transition-colors"
+                    disabled={changePasswordLoading}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 bg-yellow-500 text-white text-sm rounded-md hover:bg-yellow-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
+                    disabled={changePasswordLoading}
+                  >
+                    {changePasswordLoading ? (
+                      <>
+                        <i className="ri-loader-4-line animate-spin mr-2"></i>
+                        Updating...
+                      </>
+                    ) : (
+                      <>
+                        <i className="ri-lock-line mr-2"></i>
+                        Update Password
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         </div>
