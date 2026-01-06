@@ -151,7 +151,7 @@ export default function Items() {
                           {item.category}
                         </span>
                       </td>
-                      <td className="py-3 px-4 text-gray-900 font-medium">${item.price.toFixed(2)}</td>
+                      <td className="py-3 px-4 text-gray-900 font-medium">R{item.price.toFixed(2)}</td>
                       <td className="py-3 px-4 text-gray-900">
                         <span className={`font-medium ${item.stock === 0 ? 'text-red-600' : item.stock < 10 ? 'text-orange-600' : 'text-green-600'}`}>
                           {item.stock}

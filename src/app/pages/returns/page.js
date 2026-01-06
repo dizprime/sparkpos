@@ -176,8 +176,8 @@ export default function Returns() {
                       <td className="py-3 px-4 text-gray-900">{returnItem.documentNumber}</td>
                       <td className="py-3 px-4 text-gray-900">{returnItem.reference}</td>
                       <td className="py-3 px-4 text-gray-600">{returnItem.date}</td>
-                      <td className="py-3 px-4 text-gray-900 font-medium">${returnItem.total.toFixed(2)}</td>
-                      <td className="py-3 px-4 text-gray-900">${returnItem.amountDue.toFixed(2)}</td>
+                      <td className="py-3 px-4 text-gray-900 font-medium">R{returnItem.total.toFixed(2)}</td>
+                      <td className="py-3 px-4 text-gray-900">R{returnItem.amountDue.toFixed(2)}</td>
                       <td className="py-3 px-4">
                         <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
                           returnItem.printed

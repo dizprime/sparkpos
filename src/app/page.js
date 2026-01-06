@@ -333,7 +333,7 @@ export default function Home() {
                           },
                           ticks: {
                             callback: function (value) {
-                              return '$' + value.toLocaleString();
+                              return 'R' + value.toLocaleString();
                             }
                           }
                         },
@@ -398,7 +398,7 @@ export default function Home() {
                       </td>
                       <td className="py-3 px-4 text-gray-900">John Smith</td>
                       <td className="py-3 px-4 text-gray-600">2025-10-30</td>
-                      <td className="py-3 px-4 text-gray-900 font-medium">$245.00</td>
+                      <td className="py-3 px-4 text-gray-900 font-medium">R245.00</td>
                       <td className="py-3 px-4">
                         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
                           Completed
@@ -414,7 +414,7 @@ export default function Home() {
                       </td>
                       <td className="py-3 px-4 text-gray-900">Sarah Johnson</td>
                       <td className="py-3 px-4 text-gray-600">2025-10-29</td>
-                      <td className="py-3 px-4 text-gray-900 font-medium">$1,200.00</td>
+                      <td className="py-3 px-4 text-gray-900 font-medium">R1,200.00</td>
                       <td className="py-3 px-4">
                         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
                           Pending
@@ -430,7 +430,7 @@ export default function Home() {
                       </td>
                       <td className="py-3 px-4 text-gray-900">Mike Davis</td>
                       <td className="py-3 px-4 text-gray-600">2025-10-28</td>
-                      <td className="py-3 px-4 text-gray-900 font-medium">-$89.00</td>
+                      <td className="py-3 px-4 text-gray-900 font-medium">-R89.00</td>
                       <td className="py-3 px-4">
                         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
                           Completed
@@ -446,7 +446,7 @@ export default function Home() {
                       </td>
                       <td className="py-3 px-4 text-gray-900">Emma Wilson</td>
                       <td className="py-3 px-4 text-gray-600">2025-10-27</td>
-                      <td className="py-3 px-4 text-gray-900 font-medium">$567.00</td>
+                      <td className="py-3 px-4 text-gray-900 font-medium">R567.00</td>
                       <td className="py-3 px-4">
                         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
                           Completed
@@ -462,7 +462,7 @@ export default function Home() {
                       </td>
                       <td className="py-3 px-4 text-gray-900">David Brown</td>
                       <td className="py-3 px-4 text-gray-600">2025-10-26</td>
-                      <td className="py-3 px-4 text-gray-900 font-medium">$890.00</td>
+                      <td className="py-3 px-4 text-gray-900 font-medium">R890.00</td>
                       <td className="py-3 px-4">
                         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
                           Draft
@@ -473,12 +473,7 @@ export default function Home() {
                 </table>
               </div>
             </div>
-
-
           </div>
-
-
-
         </main>
       </div>
     </div>

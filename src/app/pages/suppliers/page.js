@@ -178,8 +178,8 @@ export default function Suppliers() {
                       <td className="py-3 px-4 text-gray-900">{supplier.contactName}</td>
                       <td className="py-3 px-4 text-gray-600">{supplier.mobile}</td>
                       <td className="py-3 px-4 text-gray-600">{supplier.email}</td>
-                      <td className="py-3 px-4 text-gray-900 font-medium">${supplier.balance.toFixed(2)}</td>
-                      <td className="py-3 px-4 text-gray-900">${supplier.creditLimit.toFixed(2)}</td>
+                      <td className="py-3 px-4 text-gray-900 font-medium">R{supplier.balance.toFixed(2)}</td>
+                      <td className="py-3 px-4 text-gray-900">R{supplier.creditLimit.toFixed(2)}</td>
                       <td className="py-3 px-4">
                         <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
                           supplier.status === 'Active'

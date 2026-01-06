@@ -178,8 +178,8 @@ export default function Sales() {
                       <td className="py-3 px-4 text-gray-900">{sale.documentNumber}</td>
                       <td className="py-3 px-4 text-gray-900">{sale.reference}</td>
                       <td className="py-3 px-4 text-gray-600">{sale.date}</td>
-                      <td className="py-3 px-4 text-gray-900 font-medium">${sale.total.toFixed(2)}</td>
-                      <td className="py-3 px-4 text-gray-900">${sale.amountDue.toFixed(2)}</td>
+                      <td className="py-3 px-4 text-gray-900 font-medium">R{sale.total.toFixed(2)}</td>
+                      <td className="py-3 px-4 text-gray-900">R{sale.amountDue.toFixed(2)}</td>
                       <td className="py-3 px-4">
                         <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
                           sale.printed

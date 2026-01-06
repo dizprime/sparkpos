@@ -178,8 +178,8 @@ export default function TaxInvoices() {
                       <td className="py-3 px-4 text-gray-900">{taxInvoice.documentNumber}</td>
                       <td className="py-3 px-4 text-gray-900">{taxInvoice.reference}</td>
                       <td className="py-3 px-4 text-gray-600">{taxInvoice.date}</td>
-                      <td className="py-3 px-4 text-gray-900 font-medium">${taxInvoice.total.toFixed(2)}</td>
-                      <td className="py-3 px-4 text-gray-900">${taxInvoice.amountDue.toFixed(2)}</td>
+                      <td className="py-3 px-4 text-gray-900 font-medium">R{taxInvoice.total.toFixed(2)}</td>
+                      <td className="py-3 px-4 text-gray-900">R{taxInvoice.amountDue.toFixed(2)}</td>
                       <td className="py-3 px-4">
                         <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
                           taxInvoice.printed

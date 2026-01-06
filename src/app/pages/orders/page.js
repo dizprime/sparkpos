@@ -178,8 +178,8 @@ export default function Orders() {
                       <td className="py-3 px-4 text-gray-900">{order.documentNumber}</td>
                       <td className="py-3 px-4 text-gray-900">{order.reference}</td>
                       <td className="py-3 px-4 text-gray-600">{order.date}</td>
-                      <td className="py-3 px-4 text-gray-900 font-medium">${order.total.toFixed(2)}</td>
-                      <td className="py-3 px-4 text-gray-900">${order.amountDue.toFixed(2)}</td>
+                      <td className="py-3 px-4 text-gray-900 font-medium">R{order.total.toFixed(2)}</td>
+                      <td className="py-3 px-4 text-gray-900">R{order.amountDue.toFixed(2)}</td>
                       <td className="py-3 px-4">
                         <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
                           order.printed
