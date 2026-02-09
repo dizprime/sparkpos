@@ -4,6 +4,10 @@ import { useState, useEffect } from 'react'
 import Navbar from './components/Navbar'
 import Sidebar from './components/Sidebar'
 import Link from 'next/link'
+import axios from 'axios'
+import toast from 'react-hot-toast'
+import PageLoader from './components/PageLoader'
+import dayjs from 'dayjs'
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -32,6 +36,10 @@ ChartJS.register(
 
 export default function Home() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true)
+  const [dashboardData, setDashboardData] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [timeRange, setTimeRange] = useState('3M') // For sales trend chart
+  const [weekOrMonth, setWeekOrMonth] = useState('Week') // For weekly performance
 
   useEffect(() => {
     // On desktop, open sidebar by default
@@ -48,8 +56,92 @@ export default function Home() {
     return () => window.removeEventListener('resize', handleResize)
   }, [])
 
+  // Fetch dashboard data
+  useEffect(() => {
+    const fetchDashboardData = async () => {
+      setLoading(true)
+      try {
+        const token = localStorage.getItem('token')
+        if (!token) {
+          console.log('No auth token found')
+          toast.error('Please login to view dashboard')
+          setLoading(false)
+          return
+        }
+
+        const activeCompanyID = localStorage.getItem('activeCompanyID')
+        if (!activeCompanyID) {
+          console.log('No active company selected')
+          toast.error('Please select a company first')
+          setLoading(false)
+          return
+        }
+
+        const response = await axios.get(`/api/dashboard/stats?companyId=${activeCompanyID}`, {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        })
+
+        console.log('Dashboard data:', response.data)
+        setDashboardData(response.data.data)
+      } catch (error) {
+        console.error('Error fetching dashboard data:', error)
+        if (error.response?.status === 400) {
+          toast.error('Please configure your Sage credentials in account settings')
+        } else if (error.response?.status === 403) {
+          toast.error('Invalid Sage credentials. Please update in account settings')
+        } else {
+          toast.error('Failed to load dashboard data')
+        }
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchDashboardData()
+  }, [])
+
   const toggleSidebar = () => {
     setIsSidebarOpen(!isSidebarOpen)
+  }
+
+  // Show loader while data is loading
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-100 flex">
+        <Sidebar isOpen={isSidebarOpen} toggleSidebar={toggleSidebar} />
+        <div className="flex-1 flex flex-col">
+          <Navbar toggleSidebar={toggleSidebar} isSidebarOpen={isSidebarOpen} />
+          <main className={`flex-1 transition-all duration-300 ${isSidebarOpen ? 'md:ml-0' : 'md:ml-0'}`}>
+            <div className='h-[91vh] flex items-center justify-center'>
+              <PageLoader />
+            </div>
+          </main>
+        </div>
+      </div>
+    )
+  }
+
+  // Show error state if no data
+  if (!dashboardData) {
+    return (
+      <div className="min-h-screen bg-gray-100 flex">
+        <Sidebar isOpen={isSidebarOpen} toggleSidebar={toggleSidebar} />
+        <div className="flex-1 flex flex-col">
+          <Navbar toggleSidebar={toggleSidebar} isSidebarOpen={isSidebarOpen} />
+          <main className={`flex-1 transition-all duration-300 ${isSidebarOpen ? 'md:ml-0' : 'md:ml-0'}`}>
+            <div className='h-[91vh] flex items-center justify-center'>
+              <div className="text-center">
+                <i className="ri-error-warning-line text-6xl text-gray-400 mb-4"></i>
+                <p className="text-gray-600 text-lg">Failed to load dashboard data</p>
+                <p className="text-gray-500 text-sm mt-2">Please check your Sage credentials and try again</p>
+              </div>
+            </div>
+          </main>
+        </div>
+      </div>
+    )
   }
 
   return (
@@ -62,10 +154,12 @@ export default function Home() {
 
             <div className='bg-white rounded-lg border border-gray-200 p-6 flex justify-between items-center mb-6'>
               <div>
-                <h1 className="text-2xl font-bold">Welcome, Bradley Steynbergh</h1>
+                <h1 className="text-2xl font-bold">Welcome, {dashboardData?.user?.name || 'User'}</h1>
                 <p className='text-gray-600'>Streamline your business with POS - fully integrated with Sage.</p>
               </div>
-              <Link className='bg-emerald-500 text-white rounded-md px-4 py-3 text-lg font-medium' href={"/pages/pos"}>Open POS <i className="ri-arrow-right-line"></i></Link>
+              <Link className='bg-emerald-500 text-white rounded-md px-4 py-3 text-lg font-medium hover:bg-emerald-600 transition-colors' href={"/pages/pos"}>
+                Open POS <i className="ri-arrow-right-line"></i>
+              </Link>
             </div>
 
             {/* Cards Grid */}
@@ -75,7 +169,10 @@ export default function Home() {
                 <div className="flex justify-between items-start">
                   <div>
                     <p className="text-sm font-medium text-gray-600 mb-1">Total Sales</p>
-                    <p className="text-2xl font-bold text-gray-900">45,231</p>
+                    <p className="text-2xl font-bold text-gray-900">
+                      R {parseFloat(dashboardData?.cards?.totalSales?.value || 0).toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </p>
+                    <p className="text-xs text-gray-500 mt-1">{dashboardData?.cards?.totalSales?.count || 0} transactions</p>
                   </div>
                   <div className="bg-emerald-100 h-14 w-14 rounded-lg flex items-center justify-center">
                     <i className="ri-shopping-cart-line text-2xl text-emerald-600"></i>
@@ -88,7 +185,10 @@ export default function Home() {
                 <div className="flex justify-between items-start">
                   <div>
                     <p className="text-sm font-medium text-gray-600 mb-1">Orders</p>
-                    <p className="text-2xl font-bold text-gray-900">1,429</p>
+                    <p className="text-2xl font-bold text-gray-900">
+                      R {parseFloat(dashboardData?.cards?.totalOrders?.value || 0).toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </p>
+                    <p className="text-xs text-gray-500 mt-1">{dashboardData?.cards?.totalOrders?.count || 0} orders</p>
                   </div>
                   <div className="bg-emerald-100 h-14 w-14 rounded-lg flex items-center justify-center">
                     <i className="ri-file-list-line text-2xl text-emerald-600"></i>
@@ -101,7 +201,10 @@ export default function Home() {
                 <div className="flex justify-between items-start">
                   <div>
                     <p className="text-sm font-medium text-gray-600 mb-1">Returns</p>
-                    <p className="text-2xl font-bold text-gray-900">23</p>
+                    <p className="text-2xl font-bold text-gray-900">
+                      R {parseFloat(dashboardData?.cards?.totalReturns?.value || 0).toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </p>
+                    <p className="text-xs text-gray-500 mt-1">{dashboardData?.cards?.totalReturns?.count || 0} returns</p>
                   </div>
                   <div className="bg-emerald-100 h-14 w-14 rounded-lg flex items-center justify-center">
                     <i className="ri-arrow-go-back-line text-2xl text-emerald-600"></i>
@@ -114,7 +217,10 @@ export default function Home() {
                 <div className="flex justify-between items-start">
                   <div>
                     <p className="text-sm font-medium text-gray-600 mb-1">Quotes</p>
-                    <p className="text-2xl font-bold text-gray-900">89</p>
+                    <p className="text-2xl font-bold text-gray-900">
+                      R {parseFloat(dashboardData?.cards?.totalQuotes?.value || 0).toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </p>
+                    <p className="text-xs text-gray-500 mt-1">{dashboardData?.cards?.totalQuotes?.count || 0} quotes</p>
                   </div>
                   <div className="bg-emerald-100 h-14 w-14 rounded-lg flex items-center justify-center">
                     <i className="ri-file-text-line text-2xl text-emerald-600"></i>
@@ -134,9 +240,24 @@ export default function Home() {
                     <p className="text-sm text-gray-600">Monthly Performance Metrics</p>
                   </div>
                   <div className="flex space-x-2">
-                    <button className="px-3 py-1 text-sm bg-gray-100 hover:bg-gray-200 rounded-md transition-colors">1M</button>
-                    <button className="px-3 py-1 text-sm bg-emerald-500 text-white rounded-md">3M</button>
-                    <button className="px-3 py-1 text-sm bg-gray-100 hover:bg-gray-200 rounded-md transition-colors">1Y</button>
+                    <button 
+                      onClick={() => setTimeRange('1M')}
+                      className={`px-3 py-1 text-sm ${timeRange === '1M' ? 'bg-emerald-500 text-white' : 'bg-gray-100 hover:bg-gray-200'} rounded-md transition-colors`}
+                    >
+                      1M
+                    </button>
+                    <button 
+                      onClick={() => setTimeRange('3M')}
+                      className={`px-3 py-1 text-sm ${timeRange === '3M' ? 'bg-emerald-500 text-white' : 'bg-gray-100 hover:bg-gray-200'} rounded-md transition-colors`}
+                    >
+                      3M
+                    </button>
+                    <button 
+                      onClick={() => setTimeRange('1Y')}
+                      className={`px-3 py-1 text-sm ${timeRange === '1Y' ? 'bg-emerald-500 text-white' : 'bg-gray-100 hover:bg-gray-200'} rounded-md transition-colors`}
+                    >
+                      1Y
+                    </button>
                   </div>
                 </div>
 
@@ -144,11 +265,11 @@ export default function Home() {
                 <div className="h-80">
                   <Line
                     data={{
-                      labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+                      labels: dashboardData?.charts?.monthly?.labels || [],
                       datasets: [
                         {
                           label: 'Sales',
-                          data: [12000, 19000, 15000, 25000, 22000, 30000, 28000, 35000, 32000, 40000, 28000, 19000],
+                          data: dashboardData?.charts?.monthly?.sales || [],
                           borderColor: 'rgb(16, 185, 129)',
                           backgroundColor: 'rgba(16, 185, 129, 0.1)',
                           fill: true,
@@ -157,7 +278,7 @@ export default function Home() {
                         },
                         {
                           label: 'Returns',
-                          data: [800, 1200, 900, 1500, 1100, 1800, 1600, 2000, 1800, 2200, 2000, 2400],
+                          data: dashboardData?.charts?.monthly?.returns || [],
                           borderColor: 'rgb(239, 68, 68)',
                           backgroundColor: 'rgba(239, 68, 68, 0.1)',
                           fill: true,
@@ -166,7 +287,7 @@ export default function Home() {
                         },
                         {
                           label: 'Quotes',
-                          data: [2000, 2800, 2200, 3500, 3200, 4000, 3800, 4500, 4200, 5000, 4800, 5500],
+                          data: dashboardData?.charts?.monthly?.quotes || [],
                           borderColor: 'rgb(59, 130, 246)',
                           backgroundColor: 'rgba(59, 130, 246, 0.1)',
                           fill: true,
@@ -189,6 +310,11 @@ export default function Home() {
                           grid: {
                             color: 'rgba(0, 0, 0, 0.1)',
                           },
+                          ticks: {
+                            callback: function (value) {
+                              return 'R' + value.toLocaleString();
+                            }
+                          }
                         },
                         x: {
                           grid: {
@@ -223,10 +349,10 @@ export default function Home() {
                 <div className="h-80 flex items-center justify-center">
                   <Doughnut
                     data={{
-                      labels: ['Online Sales', 'In-Store', 'Wholesale', 'Returns'],
+                      labels: dashboardData?.charts?.revenueSources?.labels || [],
                       datasets: [
                         {
-                          data: [45, 30, 20, 5],
+                          data: dashboardData?.charts?.revenueSources?.data || [],
                           backgroundColor: [
                             'rgba(16, 185, 129, 0.8)',
                             'rgba(59, 130, 246, 0.8)',
@@ -271,8 +397,18 @@ export default function Home() {
                   <p className="text-sm text-gray-600">Sales and Quotes Trends</p>
                 </div>
                 <div className="flex space-x-2">
-                  <button className="px-3 py-1 text-sm bg-emerald-500 text-white rounded-md">Week</button>
-                  <button className="px-3 py-1 text-sm bg-gray-100 hover:bg-gray-200 rounded-md transition-colors">Month</button>
+                  <button 
+                    onClick={() => setWeekOrMonth('Week')}
+                    className={`px-3 py-1 text-sm ${weekOrMonth === 'Week' ? 'bg-emerald-500 text-white' : 'bg-gray-100 hover:bg-gray-200'} rounded-md transition-colors`}
+                  >
+                    Week
+                  </button>
+                  <button 
+                    onClick={() => setWeekOrMonth('Month')}
+                    className={`px-3 py-1 text-sm ${weekOrMonth === 'Month' ? 'bg-emerald-500 text-white' : 'bg-gray-100 hover:bg-gray-200'} rounded-md transition-colors`}
+                  >
+                    Month
+                  </button>
                 </div>
               </div>
 
@@ -281,11 +417,11 @@ export default function Home() {
                 <div className='grid grid-cols-1 h-96'>
                   <Line
                     data={{
-                      labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+                      labels: dashboardData?.charts?.weekly?.labels || [],
                       datasets: [
                         {
                           label: 'Sales',
-                          data: [4500, 5200, 4800, 6100, 5500, 6700, 5900],
+                          data: dashboardData?.charts?.weekly?.sales || [],
                           borderColor: 'rgb(16, 185, 129)',
                           backgroundColor: 'rgba(16, 185, 129, 0.1)',
                           fill: false,
@@ -299,7 +435,7 @@ export default function Home() {
                         },
                         {
                           label: 'Quotes',
-                          data: [1200, 1400, 1100, 1600, 1300, 1800, 1500],
+                          data: dashboardData?.charts?.weekly?.quotes || [],
                           borderColor: 'rgb(59, 130, 246)',
                           backgroundColor: 'rgba(59, 130, 246, 0.1)',
                           fill: false,
@@ -370,107 +506,60 @@ export default function Home() {
               {/* Top Bar */}
               <div className="flex justify-between items-center mb-6">
                 <h3 className="text-lg font-semibold text-gray-900">Recent Transactions</h3>
-                <button className="px-4 py-2 bg-emerald-500 text-white rounded-md hover:bg-emerald-600 transition-colors text-sm font-medium">
+                <Link href="/pages/sales" className="px-4 py-2 bg-emerald-500 text-white rounded-md hover:bg-emerald-600 transition-colors text-sm font-medium">
                   View All
-                </button>
+                </Link>
               </div>
 
               {/* Table */}
               <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead>
-                    <tr className="border-b border-gray-200">
-                      <th className="text-left py-3 px-4 font-semibold text-gray-900">#</th>
-                      <th className="text-left py-3 px-4 font-semibold text-gray-900">Type</th>
-                      <th className="text-left py-3 px-4 font-semibold text-gray-900">Customer</th>
-                      <th className="text-left py-3 px-4 font-semibold text-gray-900">Date</th>
-                      <th className="text-left py-3 px-4 font-semibold text-gray-900">Amount</th>
-                      <th className="text-left py-3 px-4 font-semibold text-gray-900">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr className="border-b border-gray-100 hover:bg-gray-50">
-                      <td className="py-3 px-4 text-gray-900">#001</td>
-                      <td className="py-3 px-4">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                          Sale
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-gray-900">John Smith</td>
-                      <td className="py-3 px-4 text-gray-600">2025-10-30</td>
-                      <td className="py-3 px-4 text-gray-900 font-medium">R245.00</td>
-                      <td className="py-3 px-4">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
-                          Completed
-                        </span>
-                      </td>
-                    </tr>
-                    <tr className="border-b border-gray-100 hover:bg-gray-50">
-                      <td className="py-3 px-4 text-gray-900">#002</td>
-                      <td className="py-3 px-4">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                          Quote
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-gray-900">Sarah Johnson</td>
-                      <td className="py-3 px-4 text-gray-600">2025-10-29</td>
-                      <td className="py-3 px-4 text-gray-900 font-medium">R1,200.00</td>
-                      <td className="py-3 px-4">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
-                          Pending
-                        </span>
-                      </td>
-                    </tr>
-                    <tr className="border-b border-gray-100 hover:bg-gray-50">
-                      <td className="py-3 px-4 text-gray-900">#003</td>
-                      <td className="py-3 px-4">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                          Return
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-gray-900">Mike Davis</td>
-                      <td className="py-3 px-4 text-gray-600">2025-10-28</td>
-                      <td className="py-3 px-4 text-gray-900 font-medium">-R89.00</td>
-                      <td className="py-3 px-4">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
-                          Completed
-                        </span>
-                      </td>
-                    </tr>
-                    <tr className="border-b border-gray-100 hover:bg-gray-50">
-                      <td className="py-3 px-4 text-gray-900">#004</td>
-                      <td className="py-3 px-4">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                          Sale
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-gray-900">Emma Wilson</td>
-                      <td className="py-3 px-4 text-gray-600">2025-10-27</td>
-                      <td className="py-3 px-4 text-gray-900 font-medium">R567.00</td>
-                      <td className="py-3 px-4">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
-                          Completed
-                        </span>
-                      </td>
-                    </tr>
-                    <tr className="hover:bg-gray-50">
-                      <td className="py-3 px-4 text-gray-900">#005</td>
-                      <td className="py-3 px-4">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                          Quote
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-gray-900">David Brown</td>
-                      <td className="py-3 px-4 text-gray-600">2025-10-26</td>
-                      <td className="py-3 px-4 text-gray-900 font-medium">R890.00</td>
-                      <td className="py-3 px-4">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
-                          Draft
-                        </span>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
+                {dashboardData?.recentTransactions && dashboardData.recentTransactions.length > 0 ? (
+                  <table className="w-full">
+                    <thead>
+                      <tr className="border-b border-gray-200">
+                        <th className="text-left py-3 px-4 font-semibold text-gray-900">#</th>
+                        <th className="text-left py-3 px-4 font-semibold text-gray-900">Type</th>
+                        <th className="text-left py-3 px-4 font-semibold text-gray-900">Customer</th>
+                        <th className="text-left py-3 px-4 font-semibold text-gray-900">Document #</th>
+                        <th className="text-left py-3 px-4 font-semibold text-gray-900">Date</th>
+                        <th className="text-left py-3 px-4 font-semibold text-gray-900">Amount</th>
+                        <th className="text-left py-3 px-4 font-semibold text-gray-900">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {dashboardData.recentTransactions.map((tx, index) => (
+                        <tr key={tx.id || index} className="border-b border-gray-100 hover:bg-gray-50">
+                          <td className="py-3 px-4 text-gray-900">#{index + 1}</td>
+                          <td className="py-3 px-4">
+                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                              tx.typeBadge === 'green' ? 'bg-green-100 text-green-800' : 
+                              tx.typeBadge === 'blue' ? 'bg-blue-100 text-blue-800' : 
+                              'bg-red-100 text-red-800'
+                            }`}>
+                              {tx.type}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 text-gray-900">{tx.customer}</td>
+                          <td className="py-3 px-4 text-gray-600">{tx.documentNumber}</td>
+                          <td className="py-3 px-4 text-gray-600">{tx.date}</td>
+                          <td className="py-3 px-4 text-gray-900 font-medium">
+                            R {parseFloat(tx.total || 0).toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </td>
+                          <td className="py-3 px-4">
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
+                              {tx.status}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : (
+                  <div className="text-center py-8 text-gray-500">
+                    <i className="ri-file-list-3-line text-4xl mb-2"></i>
+                    <p>No recent transactions found</p>
+                  </div>
+                )}
               </div>
             </div>
           </div>

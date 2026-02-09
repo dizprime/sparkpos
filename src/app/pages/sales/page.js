@@ -4,11 +4,15 @@ import { useState, useEffect } from 'react'
 import Navbar from '../../components/Navbar'
 import Sidebar from '../../components/Sidebar'
 import Link from 'next/link'
+import axios from 'axios'
+import toast from 'react-hot-toast'
 
 export default function Sales() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true)
   const [currentPage, setCurrentPage] = useState(1)
   const [searchTerm, setSearchTerm] = useState('')
+  const [sales, setSales] = useState([])
+  const [loading, setLoading] = useState(true)
   const itemsPerPage = 10
 
   useEffect(() => {
@@ -30,6 +34,77 @@ export default function Sales() {
     setIsSidebarOpen(!isSidebarOpen)
   }
 
+  // Fetch Sage sales on component mount
+  useEffect(() => {
+    const fetchSales = async () => {
+      setLoading(true)
+      try {
+        const token = localStorage.getItem('token')
+        if (!token) {
+          console.log('No auth token found')
+          toast.error('Please login to view sales')
+          return
+        }
+
+        const activeCompanyID = localStorage.getItem('activeCompanyID')
+        if (!activeCompanyID) {
+          console.log('No active company selected')
+          toast.error('Please select a company first')
+          setSales([])
+          setLoading(false)
+          return
+        }
+
+        const response = await axios.get(`/api/sage/sales?companyId=${activeCompanyID}`, {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        })
+
+        console.log('Sales data:', response.data)
+        
+        // Handle different response formats from Sage API
+        let salesData = []
+        if (response.data && Array.isArray(response.data)) {
+          salesData = response.data
+        } else if (response.data && response.data.Results && Array.isArray(response.data.Results)) {
+          salesData = response.data.Results
+        }
+
+        // Map Sage sales data to our format
+        const mappedSales = salesData.map((sale) => ({
+          id: sale.ID || sale.Id || '',
+          customerName: sale.CustomerName || '',
+          documentNumber: sale.DocumentNumber || '',
+          reference: sale.Reference || '',
+          date: sale.Date ? new Date(sale.Date).toLocaleDateString() : '',
+          total: sale.Total || 0.00,
+          amountDue: sale.AmountDue || 0.00,
+          printed: sale.Printed || false,
+          transactionType: 'Sale',
+          status: sale.Status || 'Pending'
+        }))
+
+        setSales(mappedSales)
+      } catch (error) {
+        console.error('Error fetching sales:', error)
+        if (error.response?.status === 400) {
+          toast.error('Please configure your Sage credentials in account settings')
+        } else if (error.response?.status === 403) {
+          toast.error('Invalid Sage credentials. Please update in account settings')
+        } else {
+          toast.error('Failed to load sales')
+        }
+        // Set empty array on error
+        setSales([])
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchSales()
+  }, [])
+
   // Function to generate dynamic avatar colors
   const getAvatarColors = (name) => {
     const colors = [
@@ -47,22 +122,6 @@ export default function Sales() {
     const hash = name.split('').reduce((a, b) => a + b.charCodeAt(0), 0);
     return colors[hash % colors.length];
   }
-
-  // Sample sales data
-  const sales = [
-    { id: 'SL001', customerName: 'ABC Corporation', documentNumber: 'INV-2025-001', reference: 'Monthly Order', date: '2025-10-25', total: 2500.00, amountDue: 0.00, printed: true, transactionType: 'Invoice', status: 'Paid' },
-    { id: 'SL002', customerName: 'XYZ Industries', documentNumber: 'INV-2025-002', reference: 'Equipment Purchase', date: '2025-10-24', total: 1800.50, amountDue: 1800.50, printed: false, transactionType: 'Invoice', status: 'Pending' },
-    { id: 'SL003', customerName: 'Tech Solutions Ltd', documentNumber: 'INV-2025-003', reference: 'Software License', date: '2025-10-23', total: 3200.00, amountDue: 0.00, printed: true, transactionType: 'Invoice', status: 'Paid' },
-    { id: 'SL004', customerName: 'Global Traders', documentNumber: 'INV-2025-004', reference: 'Bulk Order', date: '2025-10-22', total: 4500.75, amountDue: 2250.38, printed: true, transactionType: 'Invoice', status: 'Partial' },
-    { id: 'SL005', customerName: 'Retail Plus', documentNumber: 'INV-2025-005', reference: 'Store Supplies', date: '2025-10-21', total: 1200.25, amountDue: 1200.25, printed: false, transactionType: 'Invoice', status: 'Pending' },
-    { id: 'SL006', customerName: 'Service Pro', documentNumber: 'INV-2025-006', reference: 'Service Contract', date: '2025-10-20', total: 3200.00, amountDue: 0.00, printed: true, transactionType: 'Invoice', status: 'Paid' },
-    { id: 'SL007', customerName: 'Build Masters', documentNumber: 'INV-2025-007', reference: 'Construction Materials', date: '2025-10-19', total: 6800.90, amountDue: 6800.90, printed: false, transactionType: 'Invoice', status: 'Pending' },
-    { id: 'SL008', customerName: 'Food Express', documentNumber: 'INV-2025-008', reference: 'Catering Order', date: '2025-10-18', total: 950.00, amountDue: 0.00, printed: true, transactionType: 'Invoice', status: 'Paid' },
-    { id: 'SL009', customerName: 'Auto Parts Inc', documentNumber: 'INV-2025-009', reference: 'Parts Order', date: '2025-10-17', total: 2100.00, amountDue: 2100.00, printed: true, transactionType: 'Invoice', status: 'Pending' },
-    { id: 'SL010', customerName: 'Fashion Hub', documentNumber: 'INV-2025-010', reference: 'Seasonal Collection', date: '2025-10-16', total: 4100.75, amountDue: 0.00, printed: false, transactionType: 'Invoice', status: 'Paid' },
-    { id: 'SL011', customerName: 'Health Care Plus', documentNumber: 'INV-2025-011', reference: 'Medical Supplies', date: '2025-10-15', total: 1500.00, amountDue: 750.00, printed: true, transactionType: 'Invoice', status: 'Partial' },
-    { id: 'SL012', customerName: 'EduTech Solutions', documentNumber: 'INV-2025-012', reference: 'Educational Software', date: '2025-10-14', total: 2800.50, amountDue: 2800.50, printed: false, transactionType: 'Invoice', status: 'Pending' },
-  ]
 
   // Filter sales based on search term
   const filteredSales = sales.filter(sale =>
@@ -106,7 +165,9 @@ export default function Sales() {
           <div className="bg-white rounded-lg border border-gray-200 p-6">
             {/* Table Header */}
             <div className="flex justify-between items-center mb-6">
-              <h3 className="text-lg font-semibold text-gray-900">Sales History</h3>
+              <h3 className="text-lg font-semibold text-gray-900">
+                Sales History {loading ? '(Loading...)' : `(${filteredSales.length})`}
+              </h3>
               <div className="flex items-center gap-3">
                 {/* Search Bar */}
                 <div className="border border-gray-300 rounded-lg p-2 bg-white">
@@ -162,52 +223,75 @@ export default function Sales() {
                   </tr>
                 </thead>
                 <tbody>
-                  {currentSales.map((sale, index) => {
-                    const avatarColors = getAvatarColors(sale.customerName);
-                    return (
-                    <tr key={sale.id} className="border-b border-gray-100 hover:bg-gray-50">
-                      <td className="py-3 px-4">
-                        <div className={`w-10 h-10 ${avatarColors.bg} rounded-full flex items-center justify-center`}>
-                          <span className={`text-sm font-medium ${avatarColors.text}`}>
-                            {sale.customerName.split(' ').map(word => word[0]).join('').slice(0, 2)}
-                          </span>
+                  {loading ? (
+                    <tr>
+                      <td colSpan="11" className="text-center py-8">
+                        <div className="flex flex-col items-center justify-center">
+                          <i className="ri-loader-4-line animate-spin text-4xl text-emerald-600 mb-2"></i>
+                          <p className="text-gray-600">Loading sales...</p>
                         </div>
                       </td>
-                      <td className="py-3 px-4 text-gray-900 font-medium">{sale.id}</td>
-                      <td className="py-3 px-4 text-gray-900 font-medium">{sale.customerName}</td>
-                      <td className="py-3 px-4 text-gray-900">{sale.documentNumber}</td>
-                      <td className="py-3 px-4 text-gray-900">{sale.reference}</td>
-                      <td className="py-3 px-4 text-gray-600">{sale.date}</td>
-                      <td className="py-3 px-4 text-gray-900 font-medium">R{sale.total.toFixed(2)}</td>
-                      <td className="py-3 px-4 text-gray-900">R{sale.amountDue.toFixed(2)}</td>
-                      <td className="py-3 px-4">
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                          sale.printed
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : 'bg-gray-100 text-gray-800'
-                        }`}>
-                          {sale.printed ? 'Yes' : 'No'}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                          {sale.transactionType}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4">
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                          sale.status === 'Paid'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : sale.status === 'Pending'
-                            ? 'bg-yellow-100 text-yellow-800'
-                            : 'bg-orange-100 text-orange-800'
-                        }`}>
-                          {sale.status}
-                        </span>
+                    </tr>
+                  ) : currentSales.length === 0 ? (
+                    <tr>
+                      <td colSpan="11" className="text-center py-8">
+                        <div className="flex flex-col items-center justify-center">
+                          <i className="ri-receipt-line text-4xl text-gray-400 mb-2"></i>
+                          <p className="text-gray-600">No sales found</p>
+                          {searchTerm && (
+                            <p className="text-sm text-gray-500 mt-1">Try adjusting your search</p>
+                          )}
+                        </div>
                       </td>
                     </tr>
-                    );
-                  })}
+                  ) : (
+                    currentSales.map((sale) => {
+                      const avatarColors = getAvatarColors(sale.customerName);
+                      return (
+                        <tr key={sale.id} className="border-b border-gray-100 hover:bg-gray-50">
+                          <td className="py-3 px-4">
+                            <div className={`w-10 h-10 ${avatarColors.bg} rounded-full flex items-center justify-center`}>
+                              <span className={`text-sm font-medium ${avatarColors.text}`}>
+                                {sale.customerName.split(' ').map(word => word[0]).join('').slice(0, 2)}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 text-gray-900 font-medium">{sale.id}</td>
+                          <td className="py-3 px-4 text-gray-900 font-medium">{sale.customerName}</td>
+                          <td className="py-3 px-4 text-gray-900">{sale.documentNumber}</td>
+                          <td className="py-3 px-4 text-gray-900">{sale.reference}</td>
+                          <td className="py-3 px-4 text-gray-600">{sale.date}</td>
+                          <td className="py-3 px-4 text-gray-900 font-medium">${sale.total.toFixed(2)}</td>
+                          <td className="py-3 px-4 text-gray-900">${sale.amountDue.toFixed(2)}</td>
+                          <td className="py-3 px-4">
+                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                              sale.printed
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-gray-100 text-gray-800'
+                            }`}>
+                              {sale.printed ? 'Yes' : 'No'}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4">
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                              {sale.transactionType}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4">
+                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                              sale.status === 'Paid'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : sale.status === 'Pending'
+                                ? 'bg-yellow-100 text-yellow-800'
+                                : 'bg-orange-100 text-orange-800'
+                            }`}>
+                              {sale.status}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
                 </tbody>
               </table>
             </div>

@@ -4,11 +4,14 @@ import { useState, useEffect } from 'react'
 import Navbar from '../../components/Navbar'
 import Sidebar from '../../components/Sidebar'
 import Link from 'next/link'
+import toast from 'react-hot-toast'
 
 export default function Returns() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true)
   const [currentPage, setCurrentPage] = useState(1)
   const [searchTerm, setSearchTerm] = useState('')
+  const [returns, setReturns] = useState([])
+  const [loading, setLoading] = useState(true)
   const itemsPerPage = 10
 
   useEffect(() => {
@@ -24,6 +27,53 @@ export default function Returns() {
     handleResize()
     window.addEventListener('resize', handleResize)
     return () => window.removeEventListener('resize', handleResize)
+  }, [])
+
+  // Fetch returns from Sage API
+  useEffect(() => {
+    const fetchReturns = async () => {
+      try {
+        setLoading(true)
+        const activeCompanyID = localStorage.getItem('activeCompanyID')
+        
+        if (!activeCompanyID) {
+          toast.error('Please select a company first')
+          setLoading(false)
+          return
+        }
+
+        const token = localStorage.getItem('token')
+        if (!token) {
+          toast.error('Authentication required')
+          setLoading(false)
+          return
+        }
+
+        const response = await fetch(`/api/sage/returns?companyId=${activeCompanyID}`, {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+          },
+        })
+
+        if (!response.ok) {
+          throw new Error('Failed to fetch returns')
+        }
+
+        const data = await response.json()
+        
+        // Handle Sage API response with Results wrapper
+        const returnsData = data.Results || data || []
+        setReturns(returnsData)
+      } catch (error) {
+        console.error('Error fetching returns:', error)
+        toast.error('Failed to load returns')
+        setReturns([])
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchReturns()
   }, [])
 
   const toggleSidebar = () => {
@@ -48,29 +98,12 @@ export default function Returns() {
     return colors[hash % colors.length];
   }
 
-  // Sample returns data
-  const returns = [
-    { id: 'RET001', customerName: 'ABC Corporation', documentNumber: 'CR-2025-001', reference: 'Damaged Goods Return', date: '2025-10-25', total: 450.00, amountDue: 0.00, printed: true, transactionType: 'Credit Note' },
-    { id: 'RET002', customerName: 'XYZ Industries', documentNumber: 'CR-2025-002', reference: 'Wrong Item Shipped', date: '2025-10-24', total: 1250.50, amountDue: 1250.50, printed: false, transactionType: 'Credit Note' },
-    { id: 'RET003', customerName: 'Tech Solutions Ltd', documentNumber: 'CR-2025-003', reference: 'Defective Product', date: '2025-10-23', total: 890.00, amountDue: 0.00, printed: true, transactionType: 'Credit Note' },
-    { id: 'RET004', customerName: 'Global Traders', documentNumber: 'CR-2025-004', reference: 'Size Mismatch', date: '2025-10-22', total: 320.75, amountDue: 160.38, printed: true, transactionType: 'Credit Note' },
-    { id: 'RET005', customerName: 'Retail Plus', documentNumber: 'CR-2025-005', reference: 'Expired Stock', date: '2025-10-21', total: 675.25, amountDue: 675.25, printed: false, transactionType: 'Credit Note' },
-    { id: 'RET006', customerName: 'Service Pro', documentNumber: 'CR-2025-006', reference: 'Quality Issues', date: '2025-10-20', total: 1200.00, amountDue: 0.00, printed: true, transactionType: 'Credit Note' },
-    { id: 'RET007', customerName: 'Build Masters', documentNumber: 'CR-2025-007', reference: 'Incorrect Specifications', date: '2025-10-19', total: 2340.90, amountDue: 2340.90, printed: false, transactionType: 'Credit Note' },
-    { id: 'RET008', customerName: 'Food Express', documentNumber: 'CR-2025-008', reference: 'Packaging Damage', date: '2025-10-18', total: 185.00, amountDue: 0.00, printed: true, transactionType: 'Credit Note' },
-    { id: 'RET009', customerName: 'Auto Parts Inc', documentNumber: 'CR-2025-009', reference: 'Wrong Part Number', date: '2025-10-17', total: 750.00, amountDue: 750.00, printed: true, transactionType: 'Credit Note' },
-    { id: 'RET010', customerName: 'Fashion Hub', documentNumber: 'CR-2025-010', reference: 'Color Variation', date: '2025-10-16', total: 425.75, amountDue: 0.00, printed: false, transactionType: 'Credit Note' },
-    { id: 'RET011', customerName: 'Health Care Plus', documentNumber: 'CR-2025-011', reference: 'Medical Equipment Fault', date: '2025-10-15', total: 890.00, amountDue: 445.00, printed: true, transactionType: 'Credit Note' },
-    { id: 'RET012', customerName: 'EduTech Solutions', documentNumber: 'CR-2025-012', reference: 'Software Compatibility', date: '2025-10-14', total: 650.50, amountDue: 650.50, printed: false, transactionType: 'Credit Note' },
-  ]
-
   // Filter returns based on search term
   const filteredReturns = returns.filter(returnItem =>
-    returnItem.customerName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    returnItem.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    returnItem.documentNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    returnItem.reference.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    returnItem.transactionType.toLowerCase().includes(searchTerm.toLowerCase())
+    (returnItem.CustomerName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (returnItem.ID || '').toString().toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (returnItem.DocumentNumber || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (returnItem.Reference || '').toLowerCase().includes(searchTerm.toLowerCase())
   )
 
   // Calculate pagination
@@ -144,59 +177,71 @@ export default function Returns() {
 
             {/* Table */}
             <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b border-gray-200">
-                    <th className="text-left py-3 px-4 font-semibold text-gray-900">Customer</th>
-                    <th className="text-left py-3 px-4 font-semibold text-gray-900">ID</th>
-                    <th className="text-left py-3 px-4 font-semibold text-gray-900">Customer Name</th>
-                    <th className="text-left py-3 px-4 font-semibold text-gray-900">Document Number</th>
-                    <th className="text-left py-3 px-4 font-semibold text-gray-900">Reference</th>
-                    <th className="text-left py-3 px-4 font-semibold text-gray-900">Date</th>
-                    <th className="text-left py-3 px-4 font-semibold text-gray-900">Total</th>
-                    <th className="text-left py-3 px-4 font-semibold text-gray-900">Amount Due</th>
-                    <th className="text-left py-3 px-4 font-semibold text-gray-900">Printed</th>
-                    <th className="text-left py-3 px-4 font-semibold text-gray-900">Transaction Type</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {currentReturns.map((returnItem, index) => {
-                    const avatarColors = getAvatarColors(returnItem.customerName);
-                    return (
-                    <tr key={returnItem.id} className="border-b border-gray-100 hover:bg-gray-50">
-                      <td className="py-3 px-4">
-                        <div className={`w-10 h-10 ${avatarColors.bg} rounded-full flex items-center justify-center`}>
-                          <span className={`text-sm font-medium ${avatarColors.text}`}>
-                            {returnItem.customerName.split(' ').map(word => word[0]).join('').slice(0, 2)}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 text-gray-900 font-medium">{returnItem.id}</td>
-                      <td className="py-3 px-4 text-gray-900 font-medium">{returnItem.customerName}</td>
-                      <td className="py-3 px-4 text-gray-900">{returnItem.documentNumber}</td>
-                      <td className="py-3 px-4 text-gray-900">{returnItem.reference}</td>
-                      <td className="py-3 px-4 text-gray-600">{returnItem.date}</td>
-                      <td className="py-3 px-4 text-gray-900 font-medium">R{returnItem.total.toFixed(2)}</td>
-                      <td className="py-3 px-4 text-gray-900">R{returnItem.amountDue.toFixed(2)}</td>
-                      <td className="py-3 px-4">
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                          returnItem.printed
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : 'bg-gray-100 text-gray-800'
-                        }`}>
-                          {returnItem.printed ? 'Yes' : 'No'}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                          {returnItem.transactionType}
-                        </span>
-                      </td>
+              {loading ? (
+                <div className="flex justify-center items-center py-8">
+                  <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-500"></div>
+                </div>
+              ) : filteredReturns.length === 0 ? (
+                <div className="text-center py-8">
+                  <p className="text-gray-500">No returns found</p>
+                </div>
+              ) : (
+                <table className="w-full">
+                  <thead>
+                    <tr className="border-b border-gray-200">
+                      <th className="text-left py-3 px-4 font-semibold text-gray-900">Customer</th>
+                      <th className="text-left py-3 px-4 font-semibold text-gray-900">ID</th>
+                      <th className="text-left py-3 px-4 font-semibold text-gray-900">Customer Name</th>
+                      <th className="text-left py-3 px-4 font-semibold text-gray-900">Document Number</th>
+                      <th className="text-left py-3 px-4 font-semibold text-gray-900">Reference</th>
+                      <th className="text-left py-3 px-4 font-semibold text-gray-900">Date</th>
+                      <th className="text-left py-3 px-4 font-semibold text-gray-900">Total</th>
+                      <th className="text-left py-3 px-4 font-semibold text-gray-900">Amount Due</th>
+                      <th className="text-left py-3 px-4 font-semibold text-gray-900">Printed</th>
+                      <th className="text-left py-3 px-4 font-semibold text-gray-900">Transaction Type</th>
                     </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {currentReturns.map((returnItem) => {
+                      const avatarColors = getAvatarColors(returnItem.CustomerName || '');
+                      return (
+                        <tr key={returnItem.ID} className="border-b border-gray-100 hover:bg-gray-50">
+                          <td className="py-3 px-4">
+                            <div className={`w-10 h-10 ${avatarColors.bg} rounded-full flex items-center justify-center`}>
+                              <span className={`text-sm font-medium ${avatarColors.text}`}>
+                                {(returnItem.CustomerName || '').split(' ').map(word => word[0]).join('').slice(0, 2).toUpperCase()}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 text-gray-900 font-medium">{returnItem.ID}</td>
+                          <td className="py-3 px-4 text-gray-900 font-medium">{returnItem.CustomerName}</td>
+                          <td className="py-3 px-4 text-gray-900">{returnItem.DocumentNumber}</td>
+                          <td className="py-3 px-4 text-gray-900">{returnItem.Reference}</td>
+                          <td className="py-3 px-4 text-gray-600">
+                            {returnItem.Date ? new Date(returnItem.Date).toLocaleDateString() : '-'}
+                          </td>
+                          <td className="py-3 px-4 text-gray-900 font-medium">R{(returnItem.Total || 0).toFixed(2)}</td>
+                          <td className="py-3 px-4 text-gray-900">R{(returnItem.AmountDue || 0).toFixed(2)}</td>
+                          <td className="py-3 px-4">
+                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                              returnItem.Printed
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-gray-100 text-gray-800'
+                            }`}>
+                              {returnItem.Printed ? 'Yes' : 'No'}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4">
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                              Customer Return
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              )}
             </div>
 
             {/* Pagination */}

@@ -24,6 +24,7 @@ export default function RootLayout({ children }) {
           href="https://cdn.jsdelivr.net/npm/remixicon@4.2.0/fonts/remixicon.css"
           rel="stylesheet"
         />
+        <script src="https://js.paystack.co/v1/inline.js"></script>
       </head>
       <body
         className={`${outfit.variable} antialiased`}

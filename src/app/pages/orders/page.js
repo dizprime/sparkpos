@@ -4,11 +4,15 @@ import { useState, useEffect } from 'react'
 import Navbar from '../../components/Navbar'
 import Sidebar from '../../components/Sidebar'
 import Link from 'next/link'
+import axios from 'axios'
+import toast from 'react-hot-toast'
 
 export default function Orders() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true)
   const [currentPage, setCurrentPage] = useState(1)
   const [searchTerm, setSearchTerm] = useState('')
+  const [orders, setOrders] = useState([])
+  const [loading, setLoading] = useState(true)
   const itemsPerPage = 10
 
   useEffect(() => {
@@ -30,6 +34,77 @@ export default function Orders() {
     setIsSidebarOpen(!isSidebarOpen)
   }
 
+  // Fetch Sage orders on component mount
+  useEffect(() => {
+    const fetchOrders = async () => {
+      setLoading(true)
+      try {
+        const token = localStorage.getItem('token')
+        if (!token) {
+          console.log('No auth token found')
+          toast.error('Please login to view orders')
+          return
+        }
+
+        const activeCompanyID = localStorage.getItem('activeCompanyID')
+        if (!activeCompanyID) {
+          console.log('No active company selected')
+          toast.error('Please select a company first')
+          setOrders([])
+          setLoading(false)
+          return
+        }
+
+        const response = await axios.get(`/api/sage/orders?companyId=${activeCompanyID}`, {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        })
+
+        console.log('Orders data:', response.data)
+        
+        // Handle different response formats from Sage API
+        let ordersData = []
+        if (response.data && Array.isArray(response.data)) {
+          ordersData = response.data
+        } else if (response.data && response.data.Results && Array.isArray(response.data.Results)) {
+          ordersData = response.data.Results
+        }
+
+        // Map Sage order data to our format
+        const mappedOrders = ordersData.map((order) => ({
+          id: order.ID || order.Id || '',
+          supplierName: order.SupplierName || '',
+          documentNumber: order.DocumentNumber || '',
+          reference: order.Reference || '',
+          date: order.Date ? new Date(order.Date).toLocaleDateString() : '',
+          total: order.Total || 0.00,
+          amountDue: order.AmountDue || 0.00,
+          printed: order.Printed || false,
+          transactionType: 'Purchase Order',
+          status: order.Status || 'Pending'
+        }))
+
+        setOrders(mappedOrders)
+      } catch (error) {
+        console.error('Error fetching orders:', error)
+        if (error.response?.status === 400) {
+          toast.error('Please configure your Sage credentials in account settings')
+        } else if (error.response?.status === 403) {
+          toast.error('Invalid Sage credentials. Please update in account settings')
+        } else {
+          toast.error('Failed to load orders')
+        }
+        // Set empty array on error
+        setOrders([])
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchOrders()
+  }, [])
+
   // Function to generate dynamic avatar colors
   const getAvatarColors = (name) => {
     const colors = [
@@ -47,22 +122,6 @@ export default function Orders() {
     const hash = name.split('').reduce((a, b) => a + b.charCodeAt(0), 0);
     return colors[hash % colors.length];
   }
-
-  // Sample orders data
-  const orders = [
-    { id: 'ORD001', supplierName: 'Global Supply Co', documentNumber: 'PO-2025-001', reference: 'Monthly Supplies', date: '2025-10-25', total: 12500.00, amountDue: 0.00, printed: true, transactionType: 'Purchase Order', status: 'Received' },
-    { id: 'ORD002', supplierName: 'Tech Components Inc', documentNumber: 'PO-2025-002', reference: 'Electronic Parts', date: '2025-10-24', total: 8750.50, amountDue: 8750.50, printed: false, transactionType: 'Purchase Order', status: 'Pending' },
-    { id: 'ORD003', supplierName: 'Industrial Parts Ltd', documentNumber: 'PO-2025-003', reference: 'Machinery Components', date: '2025-10-23', total: 32000.00, amountDue: 0.00, printed: true, transactionType: 'Purchase Order', status: 'Received' },
-    { id: 'ORD004', supplierName: 'Office Supplies Pro', documentNumber: 'PO-2025-004', reference: 'Stationery Bulk Order', date: '2025-10-22', total: 3200.75, amountDue: 1600.38, printed: true, transactionType: 'Purchase Order', status: 'Partial' },
-    { id: 'ORD005', supplierName: 'Food Distributors', documentNumber: 'PO-2025-005', reference: 'Restaurant Supplies', date: '2025-10-21', total: 5600.25, amountDue: 5600.25, printed: false, transactionType: 'Purchase Order', status: 'Pending' },
-    { id: 'ORD006', supplierName: 'Packaging Solutions', documentNumber: 'PO-2025-006', reference: 'Packaging Materials', date: '2025-10-20', total: 18900.00, amountDue: 0.00, printed: true, transactionType: 'Purchase Order', status: 'Received' },
-    { id: 'ORD007', supplierName: 'Construction Materials', documentNumber: 'PO-2025-007', reference: 'Building Supplies', date: '2025-10-19', total: 45200.90, amountDue: 45200.90, printed: false, transactionType: 'Purchase Order', status: 'Pending' },
-    { id: 'ORD008', supplierName: 'Fashion Fabrics', documentNumber: 'PO-2025-008', reference: 'Textile Materials', date: '2025-10-18', total: 7800.00, amountDue: 0.00, printed: true, transactionType: 'Purchase Order', status: 'Received' },
-    { id: 'ORD009', supplierName: 'Auto Parts Warehouse', documentNumber: 'PO-2025-009', reference: 'Automotive Parts', date: '2025-10-17', total: 15600.00, amountDue: 15600.00, printed: true, transactionType: 'Purchase Order', status: 'Pending' },
-    { id: 'ORD010', supplierName: 'Medical Supplies Co', documentNumber: 'PO-2025-010', reference: 'Healthcare Equipment', date: '2025-10-16', total: 12400.75, amountDue: 0.00, printed: false, transactionType: 'Purchase Order', status: 'Received' },
-    { id: 'ORD011', supplierName: 'Chemical Distributors', documentNumber: 'PO-2025-011', reference: 'Laboratory Chemicals', date: '2025-10-15', total: 25600.00, amountDue: 12800.00, printed: true, transactionType: 'Purchase Order', status: 'Partial' },
-    { id: 'ORD012', supplierName: 'Educational Resources', documentNumber: 'PO-2025-012', reference: 'School Supplies', date: '2025-10-14', total: 3200.50, amountDue: 3200.50, printed: false, transactionType: 'Purchase Order', status: 'Pending' },
-  ]
 
   // Filter orders based on search term
   const filteredOrders = orders.filter(order =>
@@ -106,7 +165,9 @@ export default function Orders() {
           <div className="bg-white rounded-lg border border-gray-200 p-6">
             {/* Table Header */}
             <div className="flex justify-between items-center mb-6">
-              <h3 className="text-lg font-semibold text-gray-900">Orders History</h3>
+              <h3 className="text-lg font-semibold text-gray-900">
+                Orders History {loading ? '(Loading...)' : `(${filteredOrders.length})`}
+              </h3>
               <div className="flex items-center gap-3">
                 {/* Search Bar */}
                 <div className="border border-gray-300 rounded-lg p-2 bg-white">
@@ -162,52 +223,75 @@ export default function Orders() {
                   </tr>
                 </thead>
                 <tbody>
-                  {currentOrders.map((order, index) => {
-                    const avatarColors = getAvatarColors(order.supplierName);
-                    return (
-                    <tr key={order.id} className="border-b border-gray-100 hover:bg-gray-50">
-                      <td className="py-3 px-4">
-                        <div className={`w-10 h-10 ${avatarColors.bg} rounded-full flex items-center justify-center`}>
-                          <span className={`text-sm font-medium ${avatarColors.text}`}>
-                            {order.supplierName.split(' ').map(word => word[0]).join('').slice(0, 2)}
-                          </span>
+                  {loading ? (
+                    <tr>
+                      <td colSpan="11" className="text-center py-8">
+                        <div className="flex flex-col items-center justify-center">
+                          <i className="ri-loader-4-line animate-spin text-4xl text-emerald-600 mb-2"></i>
+                          <p className="text-gray-600">Loading orders...</p>
                         </div>
                       </td>
-                      <td className="py-3 px-4 text-gray-900 font-medium">{order.id}</td>
-                      <td className="py-3 px-4 text-gray-900 font-medium">{order.supplierName}</td>
-                      <td className="py-3 px-4 text-gray-900">{order.documentNumber}</td>
-                      <td className="py-3 px-4 text-gray-900">{order.reference}</td>
-                      <td className="py-3 px-4 text-gray-600">{order.date}</td>
-                      <td className="py-3 px-4 text-gray-900 font-medium">R{order.total.toFixed(2)}</td>
-                      <td className="py-3 px-4 text-gray-900">R{order.amountDue.toFixed(2)}</td>
-                      <td className="py-3 px-4">
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                          order.printed
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : 'bg-gray-100 text-gray-800'
-                        }`}>
-                          {order.printed ? 'Yes' : 'No'}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                          {order.transactionType}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4">
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                          order.status === 'Received'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : order.status === 'Pending'
-                            ? 'bg-yellow-100 text-yellow-800'
-                            : 'bg-orange-100 text-orange-800'
-                        }`}>
-                          {order.status}
-                        </span>
+                    </tr>
+                  ) : currentOrders.length === 0 ? (
+                    <tr>
+                      <td colSpan="11" className="text-center py-8">
+                        <div className="flex flex-col items-center justify-center">
+                          <i className="ri-file-list-line text-4xl text-gray-400 mb-2"></i>
+                          <p className="text-gray-600">No orders found</p>
+                          {searchTerm && (
+                            <p className="text-sm text-gray-500 mt-1">Try adjusting your search</p>
+                          )}
+                        </div>
                       </td>
                     </tr>
-                    );
-                  })}
+                  ) : (
+                    currentOrders.map((order) => {
+                      const avatarColors = getAvatarColors(order.supplierName);
+                      return (
+                        <tr key={order.id} className="border-b border-gray-100 hover:bg-gray-50">
+                          <td className="py-3 px-4">
+                            <div className={`w-10 h-10 ${avatarColors.bg} rounded-full flex items-center justify-center`}>
+                              <span className={`text-sm font-medium ${avatarColors.text}`}>
+                                {order.supplierName.split(' ').map(word => word[0]).join('').slice(0, 2)}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 text-gray-900 font-medium">{order.id}</td>
+                          <td className="py-3 px-4 text-gray-900 font-medium">{order.supplierName}</td>
+                          <td className="py-3 px-4 text-gray-900">{order.documentNumber}</td>
+                          <td className="py-3 px-4 text-gray-900">{order.reference}</td>
+                          <td className="py-3 px-4 text-gray-600">{order.date}</td>
+                          <td className="py-3 px-4 text-gray-900 font-medium">${order.total.toFixed(2)}</td>
+                          <td className="py-3 px-4 text-gray-900">${order.amountDue.toFixed(2)}</td>
+                          <td className="py-3 px-4">
+                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                              order.printed
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-gray-100 text-gray-800'
+                            }`}>
+                              {order.printed ? 'Yes' : 'No'}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4">
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-100 text-indigo-800">
+                              {order.transactionType}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4">
+                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                              order.status === 'Received'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : order.status === 'Pending'
+                                ? 'bg-yellow-100 text-yellow-800'
+                                : 'bg-orange-100 text-orange-800'
+                            }`}>
+                              {order.status}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
                 </tbody>
               </table>
             </div>

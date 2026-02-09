@@ -4,11 +4,14 @@ import { useState, useEffect } from 'react'
 import Navbar from '../../components/Navbar'
 import Sidebar from '../../components/Sidebar'
 import Link from 'next/link'
+import toast from 'react-hot-toast'
 
 export default function TaxInvoices() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true)
   const [currentPage, setCurrentPage] = useState(1)
   const [searchTerm, setSearchTerm] = useState('')
+  const [taxInvoices, setTaxInvoices] = useState([])
+  const [loading, setLoading] = useState(true)
   const itemsPerPage = 10
 
   useEffect(() => {
@@ -24,6 +27,53 @@ export default function TaxInvoices() {
     handleResize()
     window.addEventListener('resize', handleResize)
     return () => window.removeEventListener('resize', handleResize)
+  }, [])
+
+  // Fetch tax invoices from Sage API
+  useEffect(() => {
+    const fetchTaxInvoices = async () => {
+      try {
+        setLoading(true)
+        const activeCompanyID = localStorage.getItem('activeCompanyID')
+        
+        if (!activeCompanyID) {
+          toast.error('Please select a company first')
+          setLoading(false)
+          return
+        }
+
+        const token = localStorage.getItem('token')
+        if (!token) {
+          toast.error('Authentication required')
+          setLoading(false)
+          return
+        }
+
+        const response = await fetch(`/api/sage/tax-invoices?companyId=${activeCompanyID}`, {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+          },
+        })
+
+        if (!response.ok) {
+          throw new Error('Failed to fetch tax invoices')
+        }
+
+        const data = await response.json()
+        
+        // Handle Sage API response with Results wrapper
+        const taxInvoicesData = data.Results || data || []
+        setTaxInvoices(taxInvoicesData)
+      } catch (error) {
+        console.error('Error fetching tax invoices:', error)
+        toast.error('Failed to load tax invoices')
+        setTaxInvoices([])
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchTaxInvoices()
   }, [])
 
   const toggleSidebar = () => {
@@ -48,30 +98,12 @@ export default function TaxInvoices() {
     return colors[hash % colors.length];
   }
 
-  // Sample tax invoices data
-  const taxInvoices = [
-    { id: 'TAX001', customerName: 'ABC Corporation', documentNumber: 'TI-2025-001', reference: 'Monthly Services', date: '2025-10-25', total: 2500.00, amountDue: 0.00, printed: true, transactionType: 'Tax Invoice', status: 'Paid' },
-    { id: 'TAX002', customerName: 'XYZ Industries', documentNumber: 'TI-2025-002', reference: 'Equipment Rental', date: '2025-10-24', total: 1800.50, amountDue: 1800.50, printed: false, transactionType: 'Tax Invoice', status: 'Pending' },
-    { id: 'TAX003', customerName: 'Tech Solutions Ltd', documentNumber: 'TI-2025-003', reference: 'Software License', date: '2025-10-23', total: 3200.00, amountDue: 0.00, printed: true, transactionType: 'Tax Invoice', status: 'Paid' },
-    { id: 'TAX004', customerName: 'Global Traders', documentNumber: 'TI-2025-004', reference: 'Import Services', date: '2025-10-22', total: 4500.75, amountDue: 2250.38, printed: true, transactionType: 'Tax Invoice', status: 'Partial' },
-    { id: 'TAX005', customerName: 'Retail Plus', documentNumber: 'TI-2025-005', reference: 'Store Supplies', date: '2025-10-21', total: 1200.25, amountDue: 1200.25, printed: false, transactionType: 'Tax Invoice', status: 'Pending' },
-    { id: 'TAX006', customerName: 'Service Pro', documentNumber: 'TI-2025-006', reference: 'Maintenance Contract', date: '2025-10-20', total: 3200.00, amountDue: 0.00, printed: true, transactionType: 'Tax Invoice', status: 'Paid' },
-    { id: 'TAX007', customerName: 'Build Masters', documentNumber: 'TI-2025-007', reference: 'Construction Materials', date: '2025-10-19', total: 6800.90, amountDue: 6800.90, printed: false, transactionType: 'Tax Invoice', status: 'Pending' },
-    { id: 'TAX008', customerName: 'Food Express', documentNumber: 'TI-2025-008', reference: 'Catering Services', date: '2025-10-18', total: 950.00, amountDue: 0.00, printed: true, transactionType: 'Tax Invoice', status: 'Paid' },
-    { id: 'TAX009', customerName: 'Auto Parts Inc', documentNumber: 'TI-2025-009', reference: 'Parts Supply', date: '2025-10-17', total: 2100.00, amountDue: 2100.00, printed: true, transactionType: 'Tax Invoice', status: 'Pending' },
-    { id: 'TAX010', customerName: 'Fashion Hub', documentNumber: 'TI-2025-010', reference: 'Fashion Collection', date: '2025-10-16', total: 4100.75, amountDue: 0.00, printed: false, transactionType: 'Tax Invoice', status: 'Paid' },
-    { id: 'TAX011', customerName: 'Health Care Plus', documentNumber: 'TI-2025-011', reference: 'Medical Equipment', date: '2025-10-15', total: 1500.00, amountDue: 750.00, printed: true, transactionType: 'Tax Invoice', status: 'Partial' },
-    { id: 'TAX012', customerName: 'EduTech Solutions', documentNumber: 'TI-2025-012', reference: 'Educational Software', date: '2025-10-14', total: 2800.50, amountDue: 2800.50, printed: false, transactionType: 'Tax Invoice', status: 'Pending' },
-  ]
-
   // Filter tax invoices based on search term
   const filteredTaxInvoices = taxInvoices.filter(taxInvoice =>
-    taxInvoice.customerName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    taxInvoice.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    taxInvoice.documentNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    taxInvoice.reference.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    taxInvoice.transactionType.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    taxInvoice.status.toLowerCase().includes(searchTerm.toLowerCase())
+    (taxInvoice.CustomerName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (taxInvoice.ID || '').toString().toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (taxInvoice.DocumentNumber || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (taxInvoice.Reference || '').toLowerCase().includes(searchTerm.toLowerCase())
   )
 
   // Calculate pagination
@@ -145,71 +177,71 @@ export default function TaxInvoices() {
 
             {/* Table */}
             <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b border-gray-200">
-                    <th className="text-left py-3 px-4 font-semibold text-gray-900">Customer</th>
-                    <th className="text-left py-3 px-4 font-semibold text-gray-900">ID</th>
-                    <th className="text-left py-3 px-4 font-semibold text-gray-900">Customer Name</th>
-                    <th className="text-left py-3 px-4 font-semibold text-gray-900">Document Number</th>
-                    <th className="text-left py-3 px-4 font-semibold text-gray-900">Reference</th>
-                    <th className="text-left py-3 px-4 font-semibold text-gray-900">Date</th>
-                    <th className="text-left py-3 px-4 font-semibold text-gray-900">Total</th>
-                    <th className="text-left py-3 px-4 font-semibold text-gray-900">Amount Due</th>
-                    <th className="text-left py-3 px-4 font-semibold text-gray-900">Printed</th>
-                    <th className="text-left py-3 px-4 font-semibold text-gray-900">Transaction Type</th>
-                    <th className="text-left py-3 px-4 font-semibold text-gray-900">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {currentTaxInvoices.map((taxInvoice, index) => {
-                    const avatarColors = getAvatarColors(taxInvoice.customerName);
-                    return (
-                    <tr key={taxInvoice.id} className="border-b border-gray-100 hover:bg-gray-50">
-                      <td className="py-3 px-4">
-                        <div className={`w-10 h-10 ${avatarColors.bg} rounded-full flex items-center justify-center`}>
-                          <span className={`text-sm font-medium ${avatarColors.text}`}>
-                            {taxInvoice.customerName.split(' ').map(word => word[0]).join('').slice(0, 2)}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 text-gray-900 font-medium">{taxInvoice.id}</td>
-                      <td className="py-3 px-4 text-gray-900 font-medium">{taxInvoice.customerName}</td>
-                      <td className="py-3 px-4 text-gray-900">{taxInvoice.documentNumber}</td>
-                      <td className="py-3 px-4 text-gray-900">{taxInvoice.reference}</td>
-                      <td className="py-3 px-4 text-gray-600">{taxInvoice.date}</td>
-                      <td className="py-3 px-4 text-gray-900 font-medium">R{taxInvoice.total.toFixed(2)}</td>
-                      <td className="py-3 px-4 text-gray-900">R{taxInvoice.amountDue.toFixed(2)}</td>
-                      <td className="py-3 px-4">
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                          taxInvoice.printed
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : 'bg-gray-100 text-gray-800'
-                        }`}>
-                          {taxInvoice.printed ? 'Yes' : 'No'}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                          {taxInvoice.transactionType}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4">
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                          taxInvoice.status === 'Paid'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : taxInvoice.status === 'Pending'
-                            ? 'bg-yellow-100 text-yellow-800'
-                            : 'bg-orange-100 text-orange-800'
-                        }`}>
-                          {taxInvoice.status}
-                        </span>
-                      </td>
+              {loading ? (
+                <div className="flex justify-center items-center py-8">
+                  <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-500"></div>
+                </div>
+              ) : filteredTaxInvoices.length === 0 ? (
+                <div className="text-center py-8">
+                  <p className="text-gray-500">No tax invoices found</p>
+                </div>
+              ) : (
+                <table className="w-full">
+                  <thead>
+                    <tr className="border-b border-gray-200">
+                      <th className="text-left py-3 px-4 font-semibold text-gray-900">Customer</th>
+                      <th className="text-left py-3 px-4 font-semibold text-gray-900">ID</th>
+                      <th className="text-left py-3 px-4 font-semibold text-gray-900">Customer Name</th>
+                      <th className="text-left py-3 px-4 font-semibold text-gray-900">Document Number</th>
+                      <th className="text-left py-3 px-4 font-semibold text-gray-900">Reference</th>
+                      <th className="text-left py-3 px-4 font-semibold text-gray-900">Date</th>
+                      <th className="text-left py-3 px-4 font-semibold text-gray-900">Total</th>
+                      <th className="text-left py-3 px-4 font-semibold text-gray-900">Amount Due</th>
+                      <th className="text-left py-3 px-4 font-semibold text-gray-900">Printed</th>
+                      <th className="text-left py-3 px-4 font-semibold text-gray-900">Transaction Type</th>
                     </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {currentTaxInvoices.map((taxInvoice) => {
+                      const avatarColors = getAvatarColors(taxInvoice.CustomerName || '');
+                      return (
+                        <tr key={taxInvoice.ID} className="border-b border-gray-100 hover:bg-gray-50">
+                          <td className="py-3 px-4">
+                            <div className={`w-10 h-10 ${avatarColors.bg} rounded-full flex items-center justify-center`}>
+                              <span className={`text-sm font-medium ${avatarColors.text}`}>
+                                {(taxInvoice.CustomerName || '').split(' ').map(word => word[0]).join('').slice(0, 2).toUpperCase()}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 text-gray-900 font-medium">{taxInvoice.ID}</td>
+                          <td className="py-3 px-4 text-gray-900 font-medium">{taxInvoice.CustomerName}</td>
+                          <td className="py-3 px-4 text-gray-900">{taxInvoice.DocumentNumber}</td>
+                          <td className="py-3 px-4 text-gray-900">{taxInvoice.Reference}</td>
+                          <td className="py-3 px-4 text-gray-600">
+                            {taxInvoice.Date ? new Date(taxInvoice.Date).toLocaleDateString() : '-'}
+                          </td>
+                          <td className="py-3 px-4 text-gray-900 font-medium">R{(taxInvoice.Total || 0).toFixed(2)}</td>
+                          <td className="py-3 px-4 text-gray-900">R{(taxInvoice.AmountDue || 0).toFixed(2)}</td>
+                          <td className="py-3 px-4">
+                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                              taxInvoice.Printed
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-gray-100 text-gray-800'
+                            }`}>
+                              {taxInvoice.Printed ? 'Yes' : 'No'}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4">
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                              Tax Invoice
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              )}
             </div>
 
             {/* Pagination */}

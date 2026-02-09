@@ -27,11 +27,18 @@ export async function GET(request) {
       return NextResponse.json({ error: 'Sage credentials not found' }, { status: 400 });
     }
 
+    const { searchParams } = new URL(request.url);
+    const companyId = searchParams.get('companyId');
+    if (!companyId) {
+      return NextResponse.json({ error: 'Company ID is required' }, { status: 400 });
+    }
+
     const res = await axios.get(
       'https://resellers.accounting.sageone.co.za/api/2.0.0/Customer/Get',
       {
         params: {
           apikey: process.env.SAGE_API_KEY,
+          companyid: companyId,
         },
         auth: {
           username: user.sageUsername,
@@ -42,14 +49,10 @@ export async function GET(request) {
 
     return NextResponse.json(res.data);
   } catch (error) {
-    const errorMessage = error.response?.data?.message || error.response?.data || error.message || 'Failed to fetch Sage customers';
-    
+    console.error('Sage fetch customers error:', error.response?.data || error.message);
     return NextResponse.json(
-      { 
-        error: errorMessage,
-        details: error.response?.status === 403 ? 'Invalid Sage credentials or API key' : 'Please check your Sage login details'
-      },
-      { status: error.response?.status || 500 }
+      { error: 'Failed to fetch Sage customers' },
+      { status: 500 }
     );
   }
 }

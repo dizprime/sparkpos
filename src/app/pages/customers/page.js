@@ -64,7 +64,16 @@ export default function Customers() {
           return
         }
 
-        const response = await axios.get('/api/sage/customers', {
+        const activeCompanyID = localStorage.getItem('activeCompanyID')
+        if (!activeCompanyID) {
+          console.log('No active company selected')
+          toast.error('Please select a company first')
+          setCustomers([])
+          setLoading(false)
+          return
+        }
+
+        const response = await axios.get(`/api/sage/customers?companyId=${activeCompanyID}`, {
           headers: {
             'Authorization': `Bearer ${token}`
           }

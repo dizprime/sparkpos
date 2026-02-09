@@ -4,11 +4,15 @@ import { useState, useEffect } from 'react'
 import Navbar from '../../components/Navbar'
 import Sidebar from '../../components/Sidebar'
 import Link from 'next/link'
+import axios from 'axios'
+import toast from 'react-hot-toast'
 
 export default function Items() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true)
   const [currentPage, setCurrentPage] = useState(1)
   const [searchTerm, setSearchTerm] = useState('')
+  const [items, setItems] = useState([])
+  const [loading, setLoading] = useState(true)
   const itemsPerPage = 10
 
   useEffect(() => {
@@ -30,24 +34,73 @@ export default function Items() {
     setIsSidebarOpen(!isSidebarOpen)
   }
 
-  // Sample items data
-  const items = [
-    { id: 'I001', code: 'LAPTOP-001', description: 'Dell Inspiron 15 Laptop', category: 'Electronics', price: 899.99, stock: 25, status: 'Active' },
-    { id: 'I002', code: 'MOUSE-001', description: 'Wireless Optical Mouse', category: 'Accessories', price: 29.99, stock: 150, status: 'Active' },
-    { id: 'I003', code: 'KEYBOARD-001', description: 'Mechanical Gaming Keyboard', category: 'Accessories', price: 129.99, stock: 45, status: 'Active' },
-    { id: 'I004', code: 'MONITOR-001', description: '27" 4K UHD Monitor', category: 'Electronics', price: 349.99, stock: 12, status: 'Active' },
-    { id: 'I005', code: 'CHAIR-001', description: 'Ergonomic Office Chair', category: 'Furniture', price: 299.99, stock: 8, status: 'Active' },
-    { id: 'I006', code: 'PRINTER-001', description: 'All-in-One Laser Printer', category: 'Electronics', price: 199.99, stock: 0, status: 'Out of Stock' },
-    { id: 'I007', code: 'PAPER-001', description: 'A4 Copy Paper (500 sheets)', category: 'Stationery', price: 9.99, stock: 200, status: 'Active' },
-    { id: 'I008', code: 'PEN-001', description: 'Premium Ballpoint Pens (12-pack)', category: 'Stationery', price: 4.99, stock: 300, status: 'Active' },
-    { id: 'I009', code: 'COFFEE-001', description: 'Premium Coffee Beans (1kg)', category: 'Food & Beverage', price: 24.99, stock: 75, status: 'Active' },
-    { id: 'I010', code: 'WATER-001', description: 'Bottled Mineral Water (24-pack)', category: 'Food & Beverage', price: 8.99, stock: 120, status: 'Active' },
-    { id: 'I011', code: 'CABLE-001', description: 'HDMI Cable (2m)', category: 'Accessories', price: 14.99, stock: 85, status: 'Active' },
-    { id: 'I012', code: 'SPEAKER-001', description: 'Bluetooth Portable Speaker', category: 'Electronics', price: 79.99, stock: 0, status: 'Discontinued' },
-    { id: 'I013', code: 'DESK-001', description: 'Adjustable Standing Desk', category: 'Furniture', price: 449.99, stock: 5, status: 'Active' },
-    { id: 'I014', code: 'HEADSET-001', description: 'Wireless Headphones', category: 'Electronics', price: 159.99, stock: 30, status: 'Active' },
-    { id: 'I015', code: 'CALCULATOR-001', description: 'Scientific Calculator', category: 'Stationery', price: 39.99, stock: 60, status: 'Active' },
-  ]
+  // Fetch Sage items on component mount
+  useEffect(() => {
+    const fetchItems = async () => {
+      setLoading(true)
+      try {
+        const token = localStorage.getItem('token')
+        if (!token) {
+          console.log('No auth token found')
+          toast.error('Please login to view items')
+          return
+        }
+
+        const activeCompanyID = localStorage.getItem('activeCompanyID')
+        if (!activeCompanyID) {
+          console.log('No active company selected')
+          toast.error('Please select a company first')
+          setItems([])
+          setLoading(false)
+          return
+        }
+
+        const response = await axios.get(`/api/sage/items?companyId=${activeCompanyID}`, {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        })
+
+        console.log('Items data:', response.data)
+        
+        // Handle different response formats from Sage API
+        let itemsData = []
+        if (response.data && Array.isArray(response.data)) {
+          itemsData = response.data
+        } else if (response.data && response.data.Results && Array.isArray(response.data.Results)) {
+          itemsData = response.data.Results
+        }
+
+        // Map Sage item data to our format
+        const mappedItems = itemsData.map((item) => ({
+          id: item.ID || item.Id || '',
+          code: item.Code || '',
+          description: item.Description || '',
+          category: item.Category?.Description || 'General',
+          price: item.PriceExclusive || item.Price || 0.00,
+          stock: item.QuantityOnHand || 0,
+          status: item.QuantityOnHand > 0 ? 'Available' : 'Out of Stock'
+        }))
+
+        setItems(mappedItems)
+      } catch (error) {
+        console.error('Error fetching items:', error)
+        if (error.response?.status === 400) {
+          toast.error('Please configure your Sage credentials in account settings')
+        } else if (error.response?.status === 403) {
+          toast.error('Invalid Sage credentials. Please update in account settings')
+        } else {
+          toast.error('Failed to load items')
+        }
+        // Set empty array on error
+        setItems([])
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchItems()
+  }, [])
 
   // Filter items based on search term
   const filteredItems = items.filter(item =>
@@ -92,7 +145,9 @@ export default function Items() {
           <div className="bg-white rounded-lg border border-gray-200 p-6">
             {/* Table Header */}
             <div className="flex justify-between items-center mb-6">
-              <h3 className="text-lg font-semibold text-gray-900">Items</h3>
+              <h3 className="text-lg font-semibold text-gray-900">
+                Items {loading ? '(Loading...)' : `(${filteredItems.length})`}
+              </h3>
               <div className="flex items-center gap-3">
                 {/* Search Bar */}
                 <div className="border border-gray-300 rounded-lg p-2 bg-white">
@@ -141,35 +196,56 @@ export default function Items() {
                   </tr>
                 </thead>
                 <tbody>
-                  {currentItems.map((item, index) => (
-                    <tr key={item.id} className="border-b border-gray-100 hover:bg-gray-50">
-                      <td className="py-3 px-4 text-gray-900 font-medium">{item.id}</td>
-                      <td className="py-3 px-4 text-gray-900 font-medium">{item.code}</td>
-                      <td className="py-3 px-4 text-gray-900">{item.description}</td>
-                      <td className="py-3 px-4">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                          {item.category}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-gray-900 font-medium">R{item.price.toFixed(2)}</td>
-                      <td className="py-3 px-4 text-gray-900">
-                        <span className={`font-medium ${item.stock === 0 ? 'text-red-600' : item.stock < 10 ? 'text-orange-600' : 'text-green-600'}`}>
-                          {item.stock}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4">
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                          item.status === 'Active'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : item.status === 'Out of Stock'
-                            ? 'bg-red-100 text-red-800'
-                            : 'bg-gray-100 text-gray-800'
-                        }`}>
-                          {item.status}
-                        </span>
+                  {loading ? (
+                    <tr>
+                      <td colSpan="7" className="text-center py-8">
+                        <div className="flex flex-col items-center justify-center">
+                          <i className="ri-loader-4-line animate-spin text-4xl text-emerald-600 mb-2"></i>
+                          <p className="text-gray-600">Loading items...</p>
+                        </div>
                       </td>
                     </tr>
-                  ))}
+                  ) : currentItems.length === 0 ? (
+                    <tr>
+                      <td colSpan="7" className="text-center py-8">
+                        <div className="flex flex-col items-center justify-center">
+                          <i className="ri-inbox-line text-4xl text-gray-400 mb-2"></i>
+                          <p className="text-gray-600">No items found</p>
+                          {searchTerm && (
+                            <p className="text-sm text-gray-500 mt-1">Try adjusting your search</p>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ) : (
+                    currentItems.map((item) => (
+                      <tr key={item.id} className="border-b border-gray-100 hover:bg-gray-50">
+                        <td className="py-3 px-4 text-gray-900 font-medium">{item.id}</td>
+                        <td className="py-3 px-4 text-gray-900 font-medium">{item.code}</td>
+                        <td className="py-3 px-4 text-gray-900">{item.description}</td>
+                        <td className="py-3 px-4">
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                            {item.category}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-gray-900 font-medium">${item.price.toFixed(2)}</td>
+                        <td className="py-3 px-4 text-gray-900">
+                          <span className={`font-medium ${item.stock === 0 ? 'text-red-600' : item.stock < 10 ? 'text-orange-600' : 'text-green-600'}`}>
+                            {item.stock}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4">
+                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                            item.status === 'Available'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-red-100 text-red-800'
+                          }`}>
+                            {item.status}
+                          </span>
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
