@@ -55,14 +55,6 @@ const UserSchema = new mongoose.Schema({
     type: Date,
     default: null,
   },
-  sagePassword: {
-    type: String,
-    trim: true,
-  },
-  sageUsername: {
-    type: String,
-    trim: true,
-  },
   role: {
     type: String,
     enum: ['admin', 'cashier', 'manager'],

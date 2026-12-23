@@ -2,9 +2,9 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import toast from 'react-hot-toast'
+import Branding from '../components/Branding'
 
 export default function Login() {
   const router = useRouter()
@@ -94,14 +94,8 @@ export default function Login() {
           <div className="bg-gray-900 text-white p-12 flex flex-col justify-center items-center text-center">
             <div className="max-w-md">
               {/* Logo */}
-              <div className="mb-8">
-                <Image
-                  src="/logolight.svg"
-                  alt="Sage POS Logo"
-                  width={160}
-                  height={160}
-                  className="mx-auto"
-                />
+              <div className="mb-8 flex justify-center">
+                <Branding light size="lg" />
               </div>
 
               {/* Description */}
@@ -110,7 +104,7 @@ export default function Login() {
                   Welcome Back!
                 </h2>
                 <p className="text-lg text-gray-300 leading-relaxed">
-                  Continue managing your business with Sage POS - your trusted point of sale solution
+                  Continue managing your business with POS - your trusted point of sale solution
                   for efficient operations and growth.
                 </p>
 
@@ -126,7 +120,7 @@ export default function Login() {
                 </div>
 
                 <div className="mt-8 p-6 bg-gray-800 rounded-lg">
-                  <h3 className="text-lg font-semibold text-gray-100 mb-3">Why Choose Sage POS?</h3>
+                  <h3 className="text-lg font-semibold text-gray-100 mb-3">Why Choose POS?</h3>
                   <ul className="text-left space-y-2 text-gray-300">
                     <li className="flex items-center">
                       <i className="ri-check-line text-emerald-400 mr-2"></i>
@@ -155,7 +149,7 @@ export default function Login() {
             <div className="max-w-md mx-auto w-full">
               <div className="text-center mb-8">
                 <h2 className="text-3xl font-bold text-gray-900 mb-2">Sign In to Your Account</h2>
-                <p className="text-gray-600">Access your Sage POS dashboard</p>
+                <p className="text-gray-600">Access your POS dashboard</p>
               </div>
 
               <form onSubmit={handleSubmit} className="space-y-6">

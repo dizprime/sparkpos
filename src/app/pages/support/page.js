@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import Image from 'next/image'
+import Branding from '../../components/Branding'
 
 export default function SupportCenter() {
   const [activeTab, setActiveTab] = useState('faq')
@@ -57,28 +57,28 @@ export default function SupportCenter() {
       icon: 'ri-customer-service-2-line',
       title: 'Technical Support',
       description: 'Get help with system issues, bugs, and technical problems',
-      contact: 'tech@sagepos.com',
+      contact: 'tech@posapp.com',
       phone: '+1 (555) 123-4567'
     },
     {
       icon: 'ri-money-dollar-circle-line',
       title: 'Billing & Subscription',
       description: 'Questions about billing, payments, and subscription plans',
-      contact: 'billing@sagepos.com',
+      contact: 'billing@posapp.com',
       phone: '+1 (555) 123-4568'
     },
     {
       icon: 'ri-user-settings-line',
       title: 'Account Management',
       description: 'Help with account settings, user permissions, and profile',
-      contact: 'accounts@sagepos.com',
+      contact: 'accounts@posapp.com',
       phone: '+1 (555) 123-4569'
     },
     {
       icon: 'ri-shopping-cart-line',
       title: 'Sales & POS',
       description: 'Assistance with point of sale operations and sales processes',
-      contact: 'sales@sagepos.com',
+      contact: 'sales@posapp.com',
       phone: '+1 (555) 123-4570'
     }
   ]
@@ -109,7 +109,7 @@ export default function SupportCenter() {
       <div className="max-w-7xl mx-auto px-6 py-8">
         {/* Welcome Section */}
 
-         <Image src="/logo.svg" alt="Sage POS Logo" width={240} height={50} className="h-10 w-auto mb-5" />
+         <Branding size="lg" className="mb-5" />
         <div className="bg-emerald-600 rounded-lg p-8 text-white mb-8">
           <div className="max-w-3xl">
             <h2 className="text-3xl font-bold mb-4">How can we help you today?</h2>
@@ -279,7 +279,7 @@ export default function SupportCenter() {
                       <p className="text-gray-600 text-sm">
                         For critical system outages or urgent issues, call our emergency support line available 24/7.
                       </p>
-                      <p className="font-semibold text-green-700 mt-2">+1 (555) 911-SAGE</p>
+                      <p className="font-semibold text-green-700 mt-2">+1 (555) 911-7672</p>
                     </div>
 
                     <div className="bg-purple-50 p-6 rounded-lg">
@@ -398,7 +398,7 @@ export default function SupportCenter() {
             </div>
             <h4 className="font-semibold text-gray-900 mb-2">Email Support</h4>
             <p className="text-gray-600 text-sm mb-3">Get detailed help via email</p>
-            <p className="font-semibold text-emerald-600">support@sagepos.com</p>
+            <p className="font-semibold text-emerald-600">support@posapp.com</p>
             <p className="text-xs text-gray-500 mt-1">24-48 hour response</p>
           </div>
 

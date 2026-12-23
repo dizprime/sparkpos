@@ -76,8 +76,6 @@ export async function PUT(request) {
       mobileNumber,
       telephoneNumber,
       country,
-      sageUsername,
-      sagePassword,
       currentPassword,
       newPassword
     } = await request.json();
@@ -123,8 +121,6 @@ export async function PUT(request) {
     if (mobileNumber) user.mobileNumber = mobileNumber;
     if (telephoneNumber !== undefined) user.telephoneNumber = telephoneNumber;
     if (country) user.country = country;
-    if (sageUsername !== undefined) user.sageUsername = sageUsername;
-    if (sagePassword !== undefined) user.sagePassword = sagePassword;
 
     user.updatedAt = Date.now();
     await user.save();

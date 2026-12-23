@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react'
-import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import Branding from './Branding'
 
 function Sidebar({ isOpen, toggleSidebar }) {
   const pathname = usePathname()
@@ -70,8 +70,7 @@ function Sidebar({ isOpen, toggleSidebar }) {
       >
         <div className="p-4">
           <div className={`flex items-center mb-7 ${isOpen ? 'justify-between' : 'justify-center'}`}>
-            {isOpen ? <Image src="/logo.svg" alt="SagePOS Logo" width={160} height={40} /> : <Image src="/icon.svg" alt="SagePOS Logo" width={40} height={40} />}
-            
+            {isOpen ? <Branding size="md" /> : <Branding compact size="md" />}
           </div>
           <div className="space-y-6">
             {/* Menu Section */}

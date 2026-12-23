@@ -27,8 +27,7 @@ export default function POS() {
   const [loadingItems, setLoadingItems] = useState(true)
   const [paymentMethod, setPaymentMethod] = useState("")
   const [message, setMessage] = useState("")
-  const [customerId, setCustomerId] = useState("")
-  const [docnumb, setDocnumb] = useState("")
+  const [customerName, setCustomerName] = useState("")
   const [posRef, setPosRef] = useState("")
   const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(null)
   const [keyboardTargetIndex, setKeyboardTargetIndex] = useState(null)
@@ -48,30 +47,24 @@ export default function POS() {
           return
         }
 
-        const activeCompanyID = localStorage.getItem("activeCompanyID")
-        if (!activeCompanyID) {
-          console.log('No active company selected')
-          toast.error('Please select a company first')
-          setLoadingItems(false)
-          return
-        }
-
-        const res = await axios.get(`/api/sage/items?companyId=${activeCompanyID}`, {
+        const res = await axios.get('/api/items', {
           headers: {
             'Authorization': `Bearer ${token}`
           }
         })
-        console.log("pos items response", res)
 
-        const formatted = res.data.Results.map((item) => ({
-          selectionId: item.ID || 0,
-          name: item.Code || "N/A",
-          description: item.Description || "",
-          unit: item.Unit || "",
-          category: item.Category?.Description || "Uncategorized",
-          price: item.PriceExclusive ?? 0,
-          priceInclusive: item.PriceInclusive ?? 0,
-          stock: item.QuantityOnHand ?? 0,
+        const itemsData = res.data?.items || []
+
+        const formatted = itemsData.map((item) => ({
+          selectionId: item._id || 0,
+          name: item.name || item.code || "N/A",
+          code: item.code || "",
+          description: item.description || "",
+          unit: item.unit || "",
+          category: item.category || "Uncategorized",
+          price: item.price ?? 0,
+          priceInclusive: item.priceInclusive ?? 0,
+          stock: item.quantityOnHand ?? 0,
         }))
         setItemList(formatted)
       } catch (err) {
@@ -84,8 +77,11 @@ export default function POS() {
     fetchItems()
   }, [])
 
-  const filteredItems = items.filter((item) => item.item && item.price > 0)
-  const subtotal = filteredItems.reduce((acc, curr) => acc + curr.price * curr.qty, 0)
+  const filteredItems = items.filter((item) => item.item)
+  const hasUnpricedItem = filteredItems.some((item) => !(item.price > 0))
+  const subtotal = hasUnpricedItem
+    ? NaN
+    : filteredItems.reduce((acc, curr) => acc + curr.price * curr.qty, 0)
   const totalTax = filteredItems.reduce((acc, curr) => acc + curr.tax, 0)
   const discountAmount = subtotal * (discount / 100)
   const payableAmount = subtotal - discountAmount + totalTax
@@ -108,9 +104,9 @@ export default function POS() {
         setActiveSuggestionIndex(0)
       }
 
-      // Auto-add new row if last row is filled
+      // Auto-add new row if last row is filled (item selected, no price required)
       const lastRow = updated[updated.length - 1]
-      const isLastRowFilled = lastRow.item && lastRow.price > 0 && lastRow.qty > 0
+      const isLastRowFilled = field !== "item" && lastRow.item && lastRow.qty > 0
       if (isLastRowFilled && updated.length < 200) {
         updated.push(initialRow())
       }
@@ -135,7 +131,7 @@ export default function POS() {
 
       // Auto-add row after selecting an item if last row is filled
       const lastRow = updated[updated.length - 1]
-      const isLastRowFilled = lastRow.item && lastRow.price > 0 && lastRow.qty > 0
+      const isLastRowFilled = lastRow.item && lastRow.qty > 0
       if (isLastRowFilled && updated.length < 200) {
         updated.push(initialRow())
       }
@@ -147,9 +143,7 @@ export default function POS() {
   const handleSuggestionKeyDown = (e, index) => {
     if (keyboardTargetIndex !== index) return
 
-    const suggestions = itemList.filter((i) =>
-      i.name.toLowerCase().includes(items[index].item.toLowerCase())
-    )
+    const suggestions = filterItemsByQuery(items[index].item)
 
     if (!suggestions.length) return
 
@@ -185,185 +179,167 @@ export default function POS() {
     }
   }
 
+  const filterItemsByQuery = (query) => {
+    const q = (query || '').toLowerCase()
+    return itemList.filter((i) =>
+      (i.name || '').toLowerCase().includes(q) ||
+      (i.code || '').toLowerCase().includes(q)
+    )
+  }
+
   const salePayload = () => {
     const lines = items
-      .filter(item => item.item && item.price > 0)
+      .filter(item => item.item)
       .map((item) => ({
-        SelectionId: item.selectionId,
-        TaxTypeId: -1,
-        ID: 0,
-        Description: item.description || item.item,
-        LineType: 0,
-        Quantity: item.qty,
-        Unit: item.unit,
-        UnitPriceExclusive: item.price,
-        UnitPriceInclusive: (item.price + item.tax).toFixed(2),
-        TaxPercentage: item.tax / item.price || 0,
-        DiscountPercentage: (item.discount || 0) / 100,
-        Exclusive: item.price,
-        Discount: 0,
-        Tax: item.tax,
-        Total: (item.price * item.qty + item.tax).toFixed(2),
-        Comments: item.description || "",
-        CurrencyId: 1,
-        UnitCost: item.price,
+        itemId: item.selectionId || null,
+        description: item.description || item.item,
+        quantity: item.qty,
+        unit: item.unit,
+        unitPrice: item.price,
+        unitPriceInclusive: (item.price + item.tax).toFixed(2),
+        taxPercentage: item.tax / item.price || 0,
+        discountPercentage: (item.discount || 0) / 100,
+        exclusive: item.price,
+        discount: 0,
+        tax: item.tax,
+        total: (item.price * item.qty + item.tax).toFixed(2),
+        comments: item.description || "",
+        unitCost: item.price,
       }))
 
     return {
-      companyId: parseInt(localStorage.getItem("activeCompanyID") || 0),
-      DeliveryDate: new Date().toISOString().split("T")[0],
-      Status: 2,
-      CustomerId: customerId,
-      Date: new Date().toISOString().split("T")[0],
-      Inclusive: true,
-      DiscountPercentage: discount === 100 ? 1 : discount / 100 || 0,
-      TaxReference: "",
-      DocumentNumber: docnumb || null,
-      Reference: posRef || "",
-      Message: `${message || ""}\n(Payment method: ${paymentMethod || "N/A"})`,
-      Discount: discountAmount || 0,
-      Exclusive: subtotal,
-      Tax: totalTax,
-      Total: payableAmount,
-      AmountDue: payableAmount,
-      Printed: false,
-      Editable: true,
-      Lines: lines,
+      customerId: customerName,
+      date: new Date().toISOString(),
+      inclusive: true,
+      discountPercentage: discount === 100 ? 1 : discount / 100 || 0,
+      reference: posRef || "",
+      message: `${message || ""}\n(Payment method: ${paymentMethod || "N/A"})`,
+      paymentMethod: paymentMethod || "",
+      discount: discountAmount || 0,
+      exclusive: subtotal,
+      tax: totalTax,
+      total: payableAmount,
+      amountDue: payableAmount,
+      printed: false,
+      status: paymentMethod === 'credit' ? 'Pending' : 'Paid',
+      lines: lines,
     }
   }
 
   const quotationPayload = () => {
     const lines = items
-      .filter(item => item.item && item.price > 0)
+      .filter(item => item.item)
       .map((item) => ({
-        SelectionId: item.selectionId,
-        TaxTypeId: -1,
-        Description: item.description || item.item,
-        LineType: 0,
-        Quantity: item.qty,
-        UnitPriceExclusive: item.price,
-        UnitPriceInclusive: (item.price + item.tax).toFixed(2),
-        TaxPercentage: item.tax / item.price || 0,
-        DiscountPercentage: (item.discount || 0) / 100,
-        Exclusive: item.price,
-        Discount: 0,
-        Tax: item.tax,
-        Total: (item.price * item.qty + item.tax).toFixed(2),
-        Comments: item.description || "",
-        UnitCost: item.price,
+        itemId: item.selectionId || null,
+        description: item.description || item.item,
+        quantity: item.qty,
+        unit: item.unit,
+        unitPrice: item.price,
+        unitPriceInclusive: (item.price + item.tax).toFixed(2),
+        taxPercentage: item.tax / item.price || 0,
+        discountPercentage: (item.discount || 0) / 100,
+        exclusive: item.price,
+        discount: 0,
+        tax: item.tax,
+        total: (item.price * item.qty + item.tax).toFixed(2),
+        comments: item.description || "",
+        unitCost: item.price,
       }))
 
     return {
-      companyId: parseInt(localStorage.getItem("activeCompanyID") || 0),
-      CustomerId: customerId,
-      Date: new Date().toISOString(),
-      ExpiryDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-      Inclusive: true,
-      DiscountPercentage: discount === 100 ? 1 : discount / 100 || 0,
-      TaxReference: "",
-      DocumentNumber: docnumb || null,
-      UseSystemDocumentNumber: true,
-      Reference: posRef || "",
-      Message: `${message || ""}\n(Payment method: ${paymentMethod || "N/A"})`,
-      Status: 1,
-      AmountDue: payableAmount,
-      Exclusive: subtotal,
-      InclusiveTotal: payableAmount,
-      TaxInclusive: totalTax,
-      Lines: lines,
+      customerId: customerName,
+      date: new Date().toISOString(),
+      expiryDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+      inclusive: true,
+      discountPercentage: discount === 100 ? 1 : discount / 100 || 0,
+      reference: posRef || "",
+      message: `${message || ""}\n(Payment method: ${paymentMethod || "N/A"})`,
+      paymentMethod: paymentMethod || "",
+      status: "Draft",
+      amountDue: payableAmount,
+      exclusive: subtotal,
+      tax: totalTax,
+      total: payableAmount,
+      printed: false,
+      lines: lines,
     }
   }
 
   const returnPayload = () => {
     const lines = items
-      .filter(item => item.item && item.price > 0)
+      .filter(item => item.item)
       .map((item) => ({
-        SelectionId: item.selectionId,
-        TaxTypeId: -1,
-        ID: 0,
-        Description: item.description || item.item,
-        LineType: 0,
-        Quantity: item.qty,
-        Unit: item.unit,
-        UnitPriceExclusive: item.price,
-        UnitPriceInclusive: (item.price + item.tax).toFixed(2),
-        TaxPercentage: item.tax / item.price || 0,
-        DiscountPercentage: (item.discount || 0) / 100,
-        Exclusive: item.price,
-        Discount: 0,
-        Tax: item.tax,
-        Total: (item.price * item.qty + item.tax).toFixed(2),
-        Comments: item.description || "Returned item",
-        CurrencyId: 1,
-        UnitCost: item.price,
+        itemId: item.selectionId || null,
+        description: item.description || item.item,
+        quantity: item.qty,
+        unit: item.unit,
+        unitPrice: item.price,
+        unitPriceInclusive: (item.price + item.tax).toFixed(2),
+        taxPercentage: item.tax / item.price || 0,
+        discountPercentage: (item.discount || 0) / 100,
+        exclusive: item.price,
+        discount: 0,
+        tax: item.tax,
+        total: (item.price * item.qty + item.tax).toFixed(2),
+        comments: item.description || "Returned item",
+        unitCost: item.price,
       }))
 
     return {
-      companyId: parseInt(localStorage.getItem("activeCompanyID") || 0),
-      Date: new Date().toISOString().split("T")[0],
-      Status: 2,
-      CustomerId: customerId,
-      Inclusive: true,
-      DiscountPercentage: discount === 100 ? 1 : discount / 100 || 0,
-      TaxReference: "",
-      DocumentNumber: docnumb || null,
-      Reference: `Return-${posRef || "WebOrder-1001"}`,
-      Message: `${message || "Return processed"}\n(Payment method: ${paymentMethod || "N/A"})`,
-      Discount: discountAmount || 0,
-      Exclusive: subtotal,
-      Tax: totalTax,
-      Total: payableAmount,
-      AmountDue: 0,
-      Printed: false,
-      Editable: true,
-      Lines: lines,
+      customerId: customerName,
+      date: new Date().toISOString(),
+      status: "Pending",
+      inclusive: true,
+      discountPercentage: discount === 100 ? 1 : discount / 100 || 0,
+      reference: `Return-${posRef || "WebOrder-1001"}`,
+      message: `${message || "Return processed"}\n(Payment method: ${paymentMethod || "N/A"})`,
+      paymentMethod: paymentMethod || "",
+      discount: discountAmount || 0,
+      exclusive: subtotal,
+      tax: totalTax,
+      total: payableAmount,
+      amountDue: 0,
+      printed: false,
+      lines: lines,
     }
   }
 
   const orderPayload = () => {
     const lines = items
-      .filter(item => item.item && item.price > 0)
+      .filter(item => item.item)
       .map((item) => ({
-        SelectionId: item.selectionId,
-        TaxTypeId: -1,
-        ID: 0,
-        Description: item.description || item.item,
-        LineType: 0,
-        Quantity: item.qty,
-        Unit: item.unit,
-        UnitPriceExclusive: item.price,
-        UnitPriceInclusive: (item.price + item.tax).toFixed(2),
-        TaxPercentage: item.tax / item.price || 0,
-        DiscountPercentage: (item.discount || 0) / 100,
-        Exclusive: item.price * item.qty,
-        Discount: 0,
-        Tax: item.tax,
-        Total: (item.price * item.qty + item.tax).toFixed(2),
-        Comments: item.description || "For stock replenishment",
-        CurrencyId: 1,
-        UnitCost: item.unitCost || item.price,
+        itemId: item.selectionId || null,
+        description: item.description || item.item,
+        quantity: item.qty,
+        unit: item.unit,
+        unitPrice: item.price,
+        unitPriceInclusive: (item.price + item.tax).toFixed(2),
+        taxPercentage: item.tax / item.price || 0,
+        discountPercentage: (item.discount || 0) / 100,
+        exclusive: item.price * item.qty,
+        discount: 0,
+        tax: item.tax,
+        total: (item.price * item.qty + item.tax).toFixed(2),
+        comments: item.description || "For stock replenishment",
+        unitCost: item.unitCost || item.price,
       }))
 
     return {
-      companyId: parseInt(localStorage.getItem("activeCompanyID") || 0),
-      SupplierId: customerId,
-      DeliveryDate: new Date().toISOString().split("T")[0],
-      Status: 2,
-      Date: new Date().toISOString().split("T")[0],
-      Inclusive: true,
-      DiscountPercentage: discount === 100 ? 1 : discount / 100 || 0,
-      TaxReference: "",
-      DocumentNumber: docnumb || null,
-      Reference: posRef || "WebPO-1001",
-      Message: `${message || "Please deliver ASAP"}`,
-      Discount: discountAmount || 0,
-      Exclusive: subtotal,
-      Tax: totalTax,
-      Total: payableAmount,
-      AmountDue: payableAmount,
-      Printed: false,
-      Editable: true,
-      Lines: lines,
+      supplierId: customerName,
+      deliveryDate: new Date().toISOString(),
+      date: new Date().toISOString(),
+      status: paymentMethod === 'credit' ? 'Pending' : 'Paid',
+      inclusive: true,
+      discountPercentage: discount === 100 ? 1 : discount / 100 || 0,
+      reference: posRef || "WebPO-1001",
+      message: `${message || "Please deliver ASAP"}`,
+      discount: discountAmount || 0,
+      exclusive: subtotal,
+      tax: totalTax,
+      total: payableAmount,
+      amountDue: payableAmount,
+      printed: false,
+      lines: lines,
     }
   }
 
@@ -388,27 +364,26 @@ export default function POS() {
         }
 
         if (type === "sale") {
-          await axios.post("/api/sage/sales-order", data, config)
+          await axios.post("/api/sales", data, config)
           toast.dismiss()
           toast.success("Sale saved successfully!")
         } else if (type === "order") {
-          await axios.post("/api/sage/purchase-order", data, config)
+          await axios.post("/api/orders", data, config)
           toast.dismiss()
           toast.success("Order saved successfully!")
         } else if (type === "quotation") {
-          await axios.post("/api/sage/quotation", data, config)
+          await axios.post("/api/quotes", data, config)
           toast.dismiss()
           toast.success("Quotation saved successfully!")
         } else if (type === "return") {
-          await axios.post("/api/sage/customer-return", data, config)
+          await axios.post("/api/returns", data, config)
           toast.dismiss()
           toast.success("Return saved successfully!")
         }
 
         // Reset form after success
         setItems(Array.from({ length: 3 }, () => initialRow()))
-        setCustomerId("")
-        setDocnumb("")
+        setCustomerName("")
         setPosRef("")
         setMessage("")
         setPaymentMethod("")
@@ -549,8 +524,6 @@ export default function POS() {
                           <th className="text-left py-3 px-4 font-semibold text-gray-900">Unit</th>
                           <th className="text-left py-3 px-4 font-semibold text-gray-900">Qty</th>
                           <th className="text-left py-3 px-4 font-semibold text-gray-900">Price</th>
-                          <th className="text-left py-3 px-4 font-semibold text-gray-900">Disc(%)</th>
-                          <th className="text-left py-3 px-4 font-semibold text-gray-900">Tax</th>
                           <th className="text-left py-3 px-4 font-semibold text-gray-900">Total</th>
                           <th className="text-left py-3 px-4 font-semibold text-gray-900">Action</th>
                         </tr>
@@ -558,13 +531,17 @@ export default function POS() {
                       <tbody>
                         {loadingItems ? (
                           <tr>
-                            <td colSpan={9} className="text-center p-4 text-gray-600 italic">
+                            <td colSpan={7} className="text-center p-4 text-gray-600 italic">
                               Loading items, please wait...
                             </td>
                           </tr>
                         ) : (
                           items.map((row, index) => {
-                            const total = (row.price * row.qty + row.tax).toFixed(2)
+                            const total = !row.item
+                              ? (0).toFixed(2)
+                              : row.price > 0
+                                ? (row.price * row.qty).toFixed(2)
+                                : "NaN"
                             return (
                               <tr key={index} className="border-b border-gray-100 hover:bg-gray-50">
                                 {/* Item with Autocomplete */}
@@ -586,17 +563,18 @@ export default function POS() {
                                       placeholder="Search items..."
                                     />
                                     {row.showSuggestions && row.item.length > 0 && (
-                                      <div className="absolute z-10 w-[650px] mt-1 bg-white border border-gray-200 rounded-lg shadow-2xl max-h-64 overflow-hidden">
+                                      <div className="absolute z-10 w-[750px] mt-1 bg-white border border-gray-200 rounded-lg shadow-2xl max-h-64 overflow-hidden">
                                         <div className="bg-gradient-to-r from-blue-50 to-indigo-50 px-3 py-2 border-b border-gray-200">
                                           <p className="text-xs font-semibold text-gray-700 uppercase tracking-wide flex items-center">
                                             <i className="ri-search-line mr-2 text-blue-600"></i>
-                                            Search Results ({itemList.filter((i) => i.name.toLowerCase().includes(row.item.toLowerCase())).length})
+                                            Search Results ({filterItemsByQuery(row.item).length})
                                           </p>
                                         </div>
                                         <div className="overflow-y-auto max-h-56">
                                           <table className="table-auto w-full">
                                             <thead className="sticky top-0 bg-gray-100 z-20 border-b border-gray-200">
                                               <tr>
+                                                <th className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Name</th>
                                                 <th className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Code</th>
                                                 <th className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Description</th>
                                                 <th className="px-3 py-2 text-center text-xs font-semibold text-gray-700 uppercase tracking-wider">Stock</th>
@@ -604,10 +582,7 @@ export default function POS() {
                                               </tr>
                                             </thead>
                                             <tbody className="bg-white divide-y divide-gray-100">
-                                              {itemList
-                                                .filter((i) =>
-                                                  i.name.toLowerCase().includes(row.item.toLowerCase())
-                                                )
+                                              {filterItemsByQuery(row.item)
                                                 .map((i, idx) => {
                                                   const isActive =
                                                     keyboardTargetIndex === index && activeSuggestionIndex === idx
@@ -620,6 +595,7 @@ export default function POS() {
                                                       }`}
                                                     >
                                                       <td className="px-3 py-2.5 text-xs font-medium text-gray-900">{i.name}</td>
+                                                      <td className="px-3 py-2.5 text-xs text-gray-600">{i.code}</td>
                                                       <td className="px-3 py-2.5 text-xs text-gray-600">{i.description}</td>
                                                       <td className="px-3 py-2.5 text-xs text-center">
                                                         <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
@@ -683,31 +659,6 @@ export default function POS() {
                                     onChange={(e) => handleChange(index, "price", e.target.value)}
                                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
                                     placeholder="0.00"
-                                  />
-                                </td>
-                            
-                                {/* Discount */}
-                                <td className="py-3 px-4">
-                                  <input
-                                    type="number"
-                                    min="0"
-                                    max="100"
-                                    value={row.discount}
-                                    onChange={(e) => handleChange(index, "discount", e.target.value)}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
-                                    placeholder="0"
-                                  />
-                                </td>
-                            
-                                {/* Tax */}
-                                <td className="py-3 px-4">
-                                  <input
-                                    type="number"
-                                    min="0"
-                                    value={row.tax}
-                                    onChange={(e) => handleChange(index, "tax", e.target.value)}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
-                                    placeholder="0"
                                   />
                                 </td>
                             
@@ -805,26 +756,15 @@ export default function POS() {
 
                 <div className="p-6 space-y-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Document Number</label>
-                    <input
-                      type="text"
-                      value={docnumb}
-                      onChange={(e) => setDocnumb(e.target.value)}
-                      className={`w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 ${activeModeData.colors.focus} focus:border-transparent transition-colors`}
-                      placeholder={`Enter ${activeMode} number`}
-                    />
-                  </div>
-
-                  <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
-                      {activeMode === 'order' ? 'Supplier ID' : 'Customer ID'} <span className="text-red-500">*</span>
+                      {activeMode === 'order' ? 'Supplier Name' : 'Customer Name'} <span className="text-red-500">*</span>
                     </label>
                     <input
                       type="text"
-                      value={customerId}
-                      onChange={(e) => setCustomerId(e.target.value)}
+                      value={customerName}
+                      onChange={(e) => setCustomerName(e.target.value)}
                       className={`w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 ${activeModeData.colors.focus} focus:border-transparent transition-colors`}
-                      placeholder={`Enter ${activeMode === 'order' ? 'supplier' : 'customer'} ID`}
+                      placeholder={`Enter ${activeMode === 'order' ? 'supplier' : 'customer'} name`}
                       required
                     />
                   </div>
@@ -842,10 +782,10 @@ export default function POS() {
 
                   <div>
                     <label className="block text-sm font-semibold text-gray-900 mb-3">Payment Method</label>
-                    <div className="flex gap-2">
+                    <div className="flex flex-col gap-2">
                       <button
                         onClick={() => setPaymentMethod('cash')}
-                        className={`flex-1 flex items-center justify-center px-4 py-3 rounded-lg text-sm font-medium transition-colors ${
+                        className={`w-full flex items-center justify-center px-4 py-3 rounded-lg text-sm font-medium transition-colors ${
                           paymentMethod === 'cash'
                             ? `${activeModeData.colors.buttonActive} text-white`
                             : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
@@ -856,7 +796,7 @@ export default function POS() {
                       </button>
                       <button
                         onClick={() => setPaymentMethod('card')}
-                        className={`flex-1 flex items-center justify-center px-4 py-3 rounded-lg text-sm font-medium transition-colors ${
+                        className={`w-full flex items-center justify-center px-4 py-3 rounded-lg text-sm font-medium transition-colors ${
                           paymentMethod === 'card'
                             ? `${activeModeData.colors.buttonActive} text-white`
                             : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
@@ -867,7 +807,7 @@ export default function POS() {
                       </button>
                       <button
                         onClick={() => setPaymentMethod('bank')}
-                        className={`flex-1 flex items-center justify-center px-4 py-3 rounded-lg text-sm font-medium transition-colors ${
+                        className={`w-full flex items-center justify-center px-4 py-3 rounded-lg text-sm font-medium transition-colors ${
                           paymentMethod === 'bank'
                             ? `${activeModeData.colors.buttonActive} text-white`
                             : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
@@ -875,6 +815,17 @@ export default function POS() {
                       >
                         <i className="ri-bank-line mr-2 text-base"></i>
                         Bank Transfer
+                      </button>
+                      <button
+                        onClick={() => setPaymentMethod('credit')}
+                        className={`w-full flex items-center justify-center px-4 py-3 rounded-lg text-sm font-medium transition-colors ${
+                          paymentMethod === 'credit'
+                            ? `${activeModeData.colors.buttonActive} text-white`
+                            : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                        }`}
+                      >
+                        <i className="ri-money-cny-circle-line mr-2 text-base"></i>
+                        Credit
                       </button>
                     </div>
                   </div>
@@ -938,19 +889,7 @@ export default function POS() {
                     </div>
                     <div>
                       <p className="text-xs text-gray-500 uppercase tracking-wide">Customer/Supplier</p>
-                      <p className="font-semibold text-gray-900">{pendingPayload.data.CustomerId || pendingPayload.data.SupplierId}</p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
-                  <div className="flex items-center space-x-3">
-                    <div className="w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center">
-                      <i className="ri-file-text-line text-purple-600 text-lg"></i>
-                    </div>
-                    <div>
-                      <p className="text-xs text-gray-500 uppercase tracking-wide">Document Number</p>
-                      <p className="font-semibold text-gray-900">{pendingPayload.data.DocumentNumber || "Auto-Generated"}</p>
+                      <p className="font-semibold text-gray-900">{pendingPayload.data.customerId || pendingPayload.data.supplierId}</p>
                     </div>
                   </div>
                 </div>
@@ -962,7 +901,7 @@ export default function POS() {
                     </div>
                     <div>
                       <p className="text-xs text-gray-500 uppercase tracking-wide">Reference</p>
-                      <p className="font-semibold text-gray-900">{pendingPayload.data.Reference || "N/A"}</p>
+                      <p className="font-semibold text-gray-900">{pendingPayload.data.reference || "N/A"}</p>
                     </div>
                   </div>
                 </div>
@@ -999,13 +938,13 @@ export default function POS() {
                         </tr>
                       </thead>
                       <tbody className="bg-white divide-y divide-gray-200">
-                        {pendingPayload.data.Lines.map((line, idx) => (
+                        {pendingPayload.data.lines.map((line, idx) => (
                           <tr key={idx} className="hover:bg-gray-50">
-                            <td className="px-4 py-3 text-sm text-gray-900">{line.Description}</td>
-                            <td className="px-4 py-3 text-sm text-gray-900 text-center">{line.Quantity}</td>
-                            <td className="px-4 py-3 text-sm text-gray-900 text-right">R{line.UnitPriceExclusive.toFixed(2)}</td>
-                            <td className="px-4 py-3 text-sm text-gray-900 text-right">R{line.Tax.toFixed(2)}</td>
-                            <td className="px-4 py-3 text-sm font-semibold text-gray-900 text-right">R{line.Total}</td>
+                            <td className="px-4 py-3 text-sm text-gray-900">{line.description}</td>
+                            <td className="px-4 py-3 text-sm text-gray-900 text-center">{line.quantity}</td>
+                            <td className="px-4 py-3 text-sm text-gray-900 text-right">R{line.unitPrice.toFixed(2)}</td>
+                            <td className="px-4 py-3 text-sm text-gray-900 text-right">R{line.tax.toFixed(2)}</td>
+                            <td className="px-4 py-3 text-sm font-semibold text-gray-900 text-right">R{line.total}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -1019,20 +958,20 @@ export default function POS() {
                 <div className="space-y-2">
                   <div className="flex justify-between items-center text-sm">
                     <span className="text-gray-600">Subtotal:</span>
-                    <span className="font-semibold text-gray-900">R{pendingPayload.data.Exclusive.toFixed(2)}</span>
+                    <span className="font-semibold text-gray-900">R{pendingPayload.data.exclusive.toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between items-center text-sm">
                     <span className="text-gray-600">Tax:</span>
-                    <span className="font-semibold text-gray-900">R{pendingPayload.data.Tax.toFixed(2)}</span>
+                    <span className="font-semibold text-gray-900">R{pendingPayload.data.tax.toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between items-center text-sm">
                     <span className="text-gray-600">Discount:</span>
-                    <span className="font-semibold text-green-600">-R{pendingPayload.data.Discount.toFixed(2)}</span>
+                    <span className="font-semibold text-green-600">-R{pendingPayload.data.discount.toFixed(2)}</span>
                   </div>
                   <div className="border-t border-blue-300 pt-2 mt-2">
                     <div className="flex justify-between items-center">
                       <span className="text-lg font-bold text-gray-900">Total Amount:</span>
-                      <span className="text-2xl font-bold text-blue-600">R{pendingPayload.data.Total.toFixed(2)}</span>
+                      <span className="text-2xl font-bold text-blue-600">R{pendingPayload.data.total.toFixed(2)}</span>
                     </div>
                   </div>
                 </div>

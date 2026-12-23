@@ -14,7 +14,6 @@ export default function Account() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true)
   const [activeTab, setActiveTab] = useState('profile')
   const router = useRouter()
-  const [showSagePopup, setShowSagePopup] = useState(false)
   const [showEditProfilePopup, setShowEditProfilePopup] = useState(false)
   const [showChangePasswordPopup, setShowChangePasswordPopup] = useState(false)
   const [editProfileData, setEditProfileData] = useState({
@@ -60,28 +59,12 @@ export default function Account() {
   const [billingInfoLoading, setBillingInfoLoading] = useState(false)
   const [billingInfoError, setBillingInfoError] = useState('')
   const [billingInfoLoaded, setBillingInfoLoaded] = useState(false)
-  const [sageLoginData, setSageLoginData] = useState({
-    sageUsername: '',
-    sagePassword: ''
-  })
-  const [sageLoginLoading, setSageLoginLoading] = useState(false)
-  const [sageLoginError, setSageLoginError] = useState('')
-  const [sageLoginLoaded, setSageLoginLoaded] = useState(false)
-  const [showSagePassword, setShowSagePassword] = useState(false)
   
   // Subscription and Payment states
   const [mySubscription, setMySubscription] = useState(null)
   const [plan, setPlan] = useState('Free Trial')
   const [paymentHistory, setPaymentHistory] = useState([])
   const [subscriptionLoading, setSubscriptionLoading] = useState(true)
-  
-  const [dontShowSagePopup, setDontShowSagePopup] = useState(() => {
-    // Initialize from localStorage
-    if (typeof window !== 'undefined') {
-      return localStorage.getItem('dontShowSagePopup') === 'true'
-    }
-    return false
-  })
 
   useEffect(() => {
     // On desktop, open sidebar by default
@@ -139,17 +122,6 @@ export default function Account() {
     loadUserData()
   }, [])
 
-  // Show guided popup on page load (if not disabled)
-  useEffect(() => {
-    if (!dontShowSagePopup) {
-      // Small delay to ensure page is fully loaded
-      const timer = setTimeout(() => {
-        setShowSagePopup(true)
-      }, 1000)
-      return () => clearTimeout(timer)
-    }
-  }, [dontShowSagePopup])
-
   // Initialize contact details form when user data loads
   useEffect(() => {
     if (userData) {
@@ -199,38 +171,6 @@ export default function Account() {
     }
 
     loadBillingInfo()
-  }, [userData])
-
-  // Load Sage login details
-  useEffect(() => {
-    const loadSageLogin = async () => {
-      if (!userData) return
-
-      try {
-        const token = localStorage.getItem('token')
-        if (!token) return
-
-        const response = await axios.get('/api/sage-login', {
-          headers: {
-            'Authorization': `Bearer ${token}`
-          }
-        })
-
-        if (response.data) {
-          setSageLoginData({
-            sageUsername: response.data.sageUsername || '',
-            sagePassword: response.data.sagePassword || ''
-          })
-        }
-      } catch (error) {
-        // Sage login details not found is not an error, just leave form empty
-        console.log('No Sage login details found for user')
-      } finally {
-        setSageLoginLoaded(true)
-      }
-    }
-
-    loadSageLogin()
   }, [userData])
 
   // Load subscription data and payment history
@@ -348,16 +288,6 @@ export default function Account() {
 
   const toggleSidebar = () => {
     setIsSidebarOpen(!isSidebarOpen)
-  }
-
-  const handleClosePopup = () => {
-    setShowSagePopup(false)
-  }
-
-  const handleDontShowAgain = () => {
-    setDontShowSagePopup(true)
-    localStorage.setItem('dontShowSagePopup', 'true')
-    setShowSagePopup(false)
   }
 
   const handleEditProfileClick = () => {
@@ -623,53 +553,11 @@ export default function Account() {
     if (billingInfoError) setBillingInfoError('')
   }
 
-  const handleSageLoginSubmit = async (e) => {
-    e.preventDefault()
-    setSageLoginLoading(true)
-    setSageLoginError('')
-
-    try {
-      const token = localStorage.getItem('token')
-      if (!token) {
-        setSageLoginError('Authentication token not found. Please log in again.')
-        return
-      }
-
-      const response = await axios.put('/api/sage-login', sageLoginData, {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        }
-      })
-
-      if (response.data && response.data.message) {
-        toast.success('Sage login details updated successfully!')
-      }
-    } catch (error) {
-      console.error('Sage login update error:', error)
-      if (error.response && error.response.data && error.response.data.error) {
-        setSageLoginError(error.response.data.error)
-        toast.error(error.response.data.error)
-      } else {
-        setSageLoginError('Failed to update Sage login details. Please try again.')
-        toast.error('Failed to update Sage login details. Please try again.')
-      }
-    } finally {
-      setSageLoginLoading(false)
-    }
-  }
-
-  const handleSageLoginInputChange = (field, value) => {
-    setSageLoginData(prev => ({ ...prev, [field]: value }))
-    if (sageLoginError) setSageLoginError('')
-  }
-
   const tabs = [
     { id: 'profile', label: 'Profile' },
     { id: 'payments', label: 'Payments & Subscription' },
     { id: 'contact', label: 'Contact Details' },
     { id: 'billing', label: 'Billing Information' },
-    { id: 'sage-login', label: 'Sage Login Details' },
   ]
 
   // Show loader while data is loading
@@ -713,70 +601,6 @@ export default function Account() {
               ))}
             </div>
 
-            {/* Right Side Button */}
-            <div className="relative">
-              <button 
-                onClick={() => setActiveTab('sage-login')}
-                className="px-6 py-2 bg-emerald-500 text-white rounded-md hover:bg-emerald-600 transition-colors text-sm font-medium"
-              >
-                Connect with Sage
-              </button>
-
-              {/* Sage Connection Popup */}
-              {showSagePopup && (
-                <div className="absolute top-full right-0 mt-2 w-96 bg-yellow-50 rounded-lg shadow-xl border border-yellow-500 z-50">
-                  <div className="p-4">
-                    <div className="flex items-center justify-between mb-3">
-                      <h3 className="text-lg font-semibold text-gray-900">Connect with Sage</h3>
-                      <button
-                        onClick={handleClosePopup}
-                        className="text-gray-400 hover:text-gray-600 transition-colors"
-                      >
-                        <i className="ri-close-line text-xl"></i>
-                      </button>
-                    </div>
-
-                    <div className="mb-4">
-                      <div className="flex items-start space-x-3 mb-3">
-                        <div className="shrink-0 w-8 h-8 bg-yellow-100 border border-yellow-600 rounded-full flex items-center justify-center">
-                          <i className="ri-lightbulb-line text-yellow-600"></i>
-                        </div>
-                        <div>
-                          <p className="text-gray-600 text-sm leading-relaxed">
-                            Click the &quot;Connect with Sage&quot; button above to connect Sage POS with resellers.accounting.sageone.co.za for enhanced accounting integration.
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
-                        <h5 className="font-medium text-yellow-800 mb-2 text-sm">What you can do:</h5>
-                        <ul className="text-xs text-yellow-700 space-y-1">
-                          <li>• Sync sales data with Sage One accounting</li>
-                          <li>• Automated invoice generation</li>
-                          <li>• Real-time financial reporting</li>
-                          <li>• Unified business management</li>
-                        </ul>
-                      </div>
-                    </div>
-
-                    <div className="flex justify-end space-x-2">
-                      <button
-                        onClick={handleDontShowAgain}
-                        className="px-3 py-1 text-xs text-gray-600 hover:text-gray-800 transition-colors"
-                      >
-                        Don&apos;t show again
-                      </button>
-                      <button
-                        onClick={handleClosePopup}
-                        className="px-3 py-1 bg-emerald-500 text-white text-xs rounded-md hover:bg-emerald-600 transition-colors"
-                      >
-                        Close
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
           </div>
 
           {/* Tab Content */}
@@ -1358,7 +1182,7 @@ export default function Account() {
                           </div>
                           <div>
                             <h4 className="font-semibold text-blue-800 mb-2">Customer Support</h4>
-                            <p className="text-blue-700 text-sm">Your contact information allows us to provide timely support and assistance when you need help with your Sage POS system.</p>
+                            <p className="text-blue-700 text-sm">Your contact information allows us to provide timely support and assistance when you need help with your POS system.</p>
                           </div>
                         </div>
                       </div>
@@ -1654,174 +1478,6 @@ export default function Account() {
                           <i className="ri-customer-service-2-line text-gray-600 text-2xl mb-2 block"></i>
                           <h5 className="font-semibold text-gray-800 mb-1">Need Help?</h5>
                           <p className="text-gray-600 text-sm">Contact our billing support team if you have questions about your billing information or need assistance with updates.</p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {activeTab === 'sage-login' && (
-              <div>
-                
-
-                {/* Two Separate Cards Layout */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                  {/* Left Card - Sage Login Details */}
-                  <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
-                    <div className="p-6 border-b border-gray-200">
-                      <h3 className="text-xl font-semibold text-gray-900">Sage Login Details</h3>
-                      <p className="text-gray-600 text-sm">Enter your Sage One reseller account credentials</p>
-                    </div>
-
-                    <div className="p-6 space-y-8">
-                      <form onSubmit={handleSageLoginSubmit} className="space-y-8">
-                        
-                        {/* Error Message */}
-                        {sageLoginError && (
-                          <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg flex items-center">
-                            <i className="ri-error-warning-line mr-2"></i>
-                            <div>{sageLoginError}</div>
-                          </div>
-                        )}
-
-                        {/* Sage Login Details Section */}
-                        <div>
-                          <h4 className="text-lg font-semibold text-gray-900 mb-4 flex items-center">
-                            <i className="ri-user-line mr-2 text-emerald-600"></i>
-                            Sage Account Credentials
-                          </h4>
-                          <div className="space-y-4">
-                            <div>
-                              <label className="block text-sm font-medium text-gray-700 mb-2">Sage Username</label>
-                              <input
-                                type="text"
-                                value={sageLoginData.sageUsername}
-                                onChange={(e) => handleSageLoginInputChange('sageUsername', e.target.value)}
-                                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors"
-                                placeholder="Enter your Sage username"
-                                disabled={sageLoginLoading}
-                              />
-                            </div>
-
-                            <div>
-                              <label className="block text-sm font-medium text-gray-700 mb-2">Sage Password</label>
-                              <div className="relative">
-                                <input
-                                  type={showSagePassword ? "text" : "password"}
-                                  value={sageLoginData.sagePassword}
-                                  onChange={(e) => handleSageLoginInputChange('sagePassword', e.target.value)}
-                                  className="w-full px-4 py-3 pr-12 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors"
-                                  placeholder="Enter your Sage password"
-                                  disabled={sageLoginLoading}
-                                />
-                                <button
-                                  type="button"
-                                  onClick={() => setShowSagePassword(!showSagePassword)}
-                                  className="absolute inset-y-0 right-0 pr-4 flex items-center text-gray-400 hover:text-gray-600 transition-colors"
-                                  disabled={sageLoginLoading}
-                                >
-                                  <i className={`ri-eye${showSagePassword ? '-off' : ''}-line`}></i>
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Save Button */}
-                        <div className="pt-4 border-t border-gray-200">
-                          <button
-                            type="submit"
-                            disabled={sageLoginLoading}
-                            className="w-full px-6 py-3 bg-emerald-500 text-white rounded-lg hover:bg-emerald-600 disabled:bg-emerald-300 disabled:cursor-not-allowed transition-colors text-sm font-semibold shadow-md flex items-center justify-center"
-                          >
-                            {sageLoginLoading ? (
-                              <>
-                                <i className="ri-loader-4-line animate-spin mr-2"></i>
-                                Saving...
-                              </>
-                            ) : (
-                              <>
-                                <i className="ri-save-line mr-2"></i>
-                                Save Sage Login Details
-                              </>
-                            )}
-                          </button>
-                        </div>
-                      </form>
-                    </div>
-                  </div>
-
-                  {/* Right Card - Important Guidelines */}
-                  <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
-                    <div className="p-6 border-b border-gray-200">
-                      <h3 className="text-xl font-semibold text-gray-900">Important Guidelines</h3>
-                      <p className="text-gray-600 text-sm">Essential information about Sage integration</p>
-                    </div>
-
-                    <div className="p-6 space-y-6">
-                      <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                        <div className="flex items-start space-x-3">
-                          <div className="shrink-0 w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
-                            <i className="ri-information-line text-blue-600 text-lg"></i>
-                          </div>
-                          <div>
-                            <h4 className="font-semibold text-blue-800 mb-2">Secure Storage</h4>
-                            <p className="text-blue-700 text-sm">Your Sage credentials are encrypted and securely stored in our database. We use industry-standard encryption to protect your sensitive information.</p>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-                        <div className="flex items-start space-x-3">
-                          <div className="shrink-0 w-8 h-8 bg-yellow-100 rounded-full flex items-center justify-center">
-                            <i className="ri-alert-line text-yellow-600 text-lg"></i>
-                          </div>
-                          <div>
-                            <h4 className="font-semibold text-yellow-800 mb-2">Account Verification</h4>
-                            <p className="text-yellow-700 text-sm">Ensure your Sage credentials are correct and your account is active. We'll use these credentials to sync data between your POS and Sage accounting systems.</p>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="bg-green-50 border border-green-200 rounded-lg p-4">
-                        <div className="flex items-start space-x-3">
-                          <div className="shrink-0 w-10 h-10 bg-green-100 rounded-full flex items-center justify-center">
-                            <i className="ri-refresh-line text-green-600 text-lg"></i>
-                          </div>
-                          <div>
-                            <h4 className="font-semibold text-green-800 mb-2">Automatic Sync</h4>
-                            <p className="text-green-700 text-sm">Once configured, your sales data will automatically sync with Sage One, eliminating manual data entry and ensuring accurate financial reporting.</p>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="bg-purple-50 border border-purple-200 rounded-lg p-4">
-                        <div className="flex items-start space-x-3">
-                          <div className="shrink-0 w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center">
-                            <i className="ri-shield-check-line text-purple-600 text-lg"></i>
-                          </div>
-                          <div>
-                            <h4 className="font-semibold text-purple-800 mb-2">Data Privacy</h4>
-                            <p className="text-purple-700 text-sm">We only access the minimum data required for integration. Your Sage credentials are never shared with third parties or used for any other purpose.</p>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-                        <div className="text-center">
-                          <i className="ri-error-warning-line text-red-600 text-2xl mb-2 block"></i>
-                          <h5 className="font-semibold text-red-800 mb-1">Important Notice</h5>
-                          <p className="text-red-700 text-sm">Keep your Sage credentials up to date. If you change your Sage password, update it here immediately to maintain the integration.</p>
-                        </div>
-                      </div>
-
-                      <div className="bg-gray-50 border border-gray-200 rounded-lg p-4">
-                        <div className="text-center">
-                          <i className="ri-customer-service-2-line text-gray-600 text-2xl mb-2 block"></i>
-                          <h5 className="font-semibold text-gray-800 mb-1">Need Help?</h5>
-                          <p className="text-gray-600 text-sm">Contact our support team if you have questions about Sage integration or encounter any issues with your credentials.</p>
                         </div>
                       </div>
                     </div>

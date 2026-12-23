@@ -69,15 +69,7 @@ export default function Home() {
           return
         }
 
-        const activeCompanyID = localStorage.getItem('activeCompanyID')
-        if (!activeCompanyID) {
-          console.log('No active company selected')
-          toast.error('Please select a company first')
-          setLoading(false)
-          return
-        }
-
-        const response = await axios.get(`/api/dashboard/stats?companyId=${activeCompanyID}`, {
+        const response = await axios.get('/api/dashboard/stats', {
           headers: {
             'Authorization': `Bearer ${token}`
           }
@@ -87,13 +79,7 @@ export default function Home() {
         setDashboardData(response.data.data)
       } catch (error) {
         console.error('Error fetching dashboard data:', error)
-        if (error.response?.status === 400) {
-          toast.error('Please configure your Sage credentials in account settings')
-        } else if (error.response?.status === 403) {
-          toast.error('Invalid Sage credentials. Please update in account settings')
-        } else {
-          toast.error('Failed to load dashboard data')
-        }
+        toast.error('Failed to load dashboard data')
       } finally {
         setLoading(false)
       }
@@ -135,7 +121,7 @@ export default function Home() {
               <div className="text-center">
                 <i className="ri-error-warning-line text-6xl text-gray-400 mb-4"></i>
                 <p className="text-gray-600 text-lg">Failed to load dashboard data</p>
-                <p className="text-gray-500 text-sm mt-2">Please check your Sage credentials and try again</p>
+                <p className="text-gray-500 text-sm mt-2">Please try again later</p>
               </div>
             </div>
           </main>
@@ -155,7 +141,7 @@ export default function Home() {
             <div className='bg-white rounded-lg border border-gray-200 p-6 flex justify-between items-center mb-6'>
               <div>
                 <h1 className="text-2xl font-bold">Welcome, {dashboardData?.user?.name || 'User'}</h1>
-                <p className='text-gray-600'>Streamline your business with POS - fully integrated with Sage.</p>
+                <p className='text-gray-600'>Streamline your business with POS - manage sales, inventory and customers in one place.</p>
               </div>
               <Link className='bg-emerald-500 text-white rounded-md px-4 py-3 text-lg font-medium hover:bg-emerald-600 transition-colors' href={"/pages/pos"}>
                 Open POS <i className="ri-arrow-right-line"></i>

@@ -9,7 +9,7 @@ const outfit = Outfit({
 });
 
 export const metadata = {
-  title: "Sage POS",
+  title: "POS",
   description: "The next generation POS system",
 };
 

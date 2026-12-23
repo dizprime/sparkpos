@@ -2,9 +2,9 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import toast from 'react-hot-toast'
+import Branding from '../components/Branding'
 
 export default function ForgotPassword() {
   const router = useRouter()
@@ -60,14 +60,8 @@ export default function ForgotPassword() {
           <div className="bg-gray-900 text-white p-12 flex flex-col justify-center items-center text-center">
             <div className="max-w-md">
               {/* Logo */}
-              <div className="mb-8">
-                <Image
-                  src="/logolight.svg"
-                  alt="Sage POS Logo"
-                  width={160}
-                  height={160}
-                  className="mx-auto"
-                />
+              <div className="mb-8 flex justify-center">
+                <Branding light size="lg" />
               </div>
 
               {/* Description */}

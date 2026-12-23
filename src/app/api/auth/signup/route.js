@@ -21,8 +21,6 @@ export async function POST(request) {
       whereYouFoundUs,
       country,
       paymentPlan,
-      sageUsername,
-      sagePassword
     } = await request.json();
 
     // Validate required fields
@@ -60,8 +58,6 @@ export async function POST(request) {
       whereYouFoundUs,
       country,
       paymentPlan: paymentPlan || 'free',
-      sageUsername,
-      sagePassword,
       emailVerificationCode: verificationCode,
       emailVerificationExpires: verificationExpires,
     });
